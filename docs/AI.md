@@ -260,11 +260,33 @@ before it is made.
 | --- | --- |
 | **Settings** | Everything `/setting …` and the dashboard configure: prefix and language, the AI chat itself, levels and level roles, the level-up announcement, economy (currency sign, work, timely, daily, weekly, bump, rob, slots), the role shop, private voice rooms, moderator roles, moderation log, warn escalation, every auto moderation rule (they are synced to Discord's AutoMod when applied), report and appeal forms, the audit log and its events, the find-a-team panel, the banner's schedule, and which roles may use which command. |
 | **Moderation** | `warn`, `mute`, `kick`, `ban`, `unmute`, `unban`, `unwarn`, `note`, `purge`, `slowmode`. They go through the same service as `/mod`: a numbered case, the log, the DM, warn escalation. The administrator is the moderator of the case and their place in the role hierarchy is what counts. |
-| **Custom components** | Create, change and delete embeds, buttons, select menus, modals and scenarios, and post a message made of them (or a layout) to a channel. The checks are the ones the dashboard's builder runs. |
+| **Custom components** | Create, change and delete embeds, buttons, select menus, modals, **Components V2 layouts** and **scenarios**, and post a message made of them to a channel. The checks are the ones the dashboard's builder runs. |
 
 Left out on purpose: premium, the case counters, the ids of the AutoMod rules. Still done in the
-dashboard or with the commands: drawing a banner, building a Components V2 layout, the list of games of
-the find-a-team panel and posting that panel, the default permission of a command.
+dashboard or with the commands: drawing a banner, the list of games of the find-a-team panel and
+posting that panel, the default permission of a command.
+
+### Layouts (Components V2) and scenarios
+
+A layout is a whole message made of containers (with an accent colour), markdown text, separators,
+galleries, sections (text next to a thumbnail or a button) and rows of buttons or one select menu. It
+cannot carry plain content or embeds. Buttons and menus are never written inside a layout: they are
+created first and the layout points at them by id, the same way the dashboard's builder stores it.
+The shared checks (`collectLayoutIssues`: the 40 component and 4,000 character limits, one use of each
+button per message, valid links and colours) run when the layout is prepared, and a trial build with
+Discord's own builders makes sure nothing would be dropped when it is sent.
+
+A scenario ties it together: a trigger (a button, select menu or modal), then steps that reply, send
+messages, show modals, give roles, open threads, set variables or delete messages, with conditions,
+jumps and `onInteraction` to continue when the member answers. A step may send a layout with
+`layoutId`. The AI builds bottom-up: buttons, menus and modals, then the layout that uses them, then
+the scenario triggered by them, then the message. Ids created earlier in the same turn can already be
+used. The rules of the dashboard apply: every reference must exist, a component can start only one
+scenario, and can continue only one step of one scenario.
+
+A component that something still uses (a button inside a layout, a layout a scenario sends, anything
+in a message queued earlier) cannot be deleted: the AI is told what uses it and has to change or delete
+that first, so nothing is left pointing at something that is gone.
 
 ### How it works
 

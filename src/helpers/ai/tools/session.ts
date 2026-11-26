@@ -400,6 +400,25 @@ class Session implements ToolSession {
 
     const name = componentLabel(kind, item);
     const usedBy = await usagesOf(this.library, kind, id);
+    // A message queued earlier in this turn that still carries it would fail when applied.
+    for (const step of this.steps) {
+      const { op } = step;
+      if (
+        op.type === "send" &&
+        [...op.embeds, ...op.buttons, ...op.selectMenus, op.layout].includes(id)
+      ) {
+        usedBy.push(`the message to <#${op.channelId}> queued above`);
+      }
+    }
+    // The dashboard's builder refuses to save a layout or scenario that points at something that
+    // is gone, so the AI does not leave one behind either: whatever uses it has to go or change first.
+    if (usedBy.length > 0) {
+      return {
+        error: `the ${kind} "${name}" is still used by ${usedBy.join(", ")}. Change or delete those first, then delete it.`,
+        queued: false,
+      };
+    }
+
     await this.library.remove(kind, id);
 
     // Deleting what was only queued in this turn just takes it out of the plan again.
@@ -416,17 +435,8 @@ class Session implements ToolSession {
     }
 
     const line = `🗑️ **${this.kindName(kind)}** «${name}»`;
-    this.steps.push({
-      op: { type: "component_delete", kind, id, name },
-      lines: usedBy.length > 0 ? [line, `⚠️ ${usedBy.join(", ")}`] : [line],
-    });
-    return {
-      queued: [line],
-      note: QUEUED,
-      ...(usedBy.length > 0
-        ? { warning: `still used by ${usedBy.join(", ")}; tell the administrator` }
-        : {}),
-    };
+    this.steps.push({ op: { type: "component_delete", kind, id, name }, lines: [line] });
+    return { queued: [line], note: QUEUED };
   }
 
   private async messageSend(args: Record<string, unknown>) {

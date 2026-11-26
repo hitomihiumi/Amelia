@@ -6,9 +6,13 @@ import {
 } from "discord.js";
 import {
   type ButtonCustom,
+  collectLayoutIssues,
   type EmbedCustom,
   LAYOUT_LIMITS,
+  type LayoutComponent,
+  type LayoutContainerChild,
   type LayoutCustom,
+  type LayoutIssue,
   type ModalCustom,
   SCENARIO_LIMITS,
   type ScenarioCustom,
@@ -25,7 +29,8 @@ import type { ComponentKind, GuildStore, SendOp, StepResult, ToolContext } from 
 
 /**
  * Custom components (`/custom …` and the dashboard's builder) for the AI: embeds, buttons, select
- * menus, modals and scenarios can be created, changed and deleted, layouts can be listed and sent.
+ * menus, modals, scenarios and Components V2 layouts can be created, changed and deleted, and
+ * messages made of them can be sent.
  * The checks are the ones the dashboard runs when it saves, so nothing the AI stores is something
  * the builder would refuse.
  */
@@ -85,15 +90,24 @@ Steps run in order; give each a short unique id. action is one of:
  {type: "set_variable", variableName, variableValue}
  {type: "delete_message", deleteOriginal? bool, deleteDelay? ms}
 condition: {type user|input|variable|role|channel|selected, field? (input: answer index "0"; variable: its name), operator equals|not_equals|contains|not_contains|starts_with|ends_with|greater_than|less_than|has_role|not_has_role|in_channel|not_in_channel|is_empty|is_not_empty, value}
-onInteraction continues the scenario when the member answers a modal or presses a button/menu that this step showed.
+onInteraction continues the scenario when the member answers a modal or presses a button/menu that this step showed (also one inside the layout the step sends); one component can continue only one step of one scenario. A message step can send a Components V2 layout with layoutId instead of content/embeds/buttons/selectMenus.
+Build order: create the embeds, buttons, menus, modals and layouts first; a scenario may use ids created earlier in the same turn. A trigger needs a button, select menu or modal; give a posted message its buttons with message_send.
 Extra placeholders: {input.0} {input.0.label} {selected.value} {selected.label} {var.<name>}. ${PLACEHOLDERS}`,
   },
   layout: {
     path: "utils.components.layouts",
     token: "layout",
     max: LAYOUT_LIMITS.MAX_LAYOUTS_PER_GUILD,
-    schema:
-      "Layouts (Components V2) are built in the dashboard. Here they can only be listed, sent and deleted.",
+    schema: `Components V2: a whole message built from blocks, sent with message_send (layout) or used as layoutId in a scenario step. It cannot carry content or embeds next to it.
+{name ≤80, components: [block]} where a block is either a top-level piece or a container holding pieces:
+ {type: "container", accentColor? "#RRGGBB", spoiler? bool, children: [piece] (1+)}  (a container cannot hold a container)
+ {type: "text", content}  markdown text
+ {type: "separator", divider? bool (default true), spacing? "small"|"large"}
+ {type: "gallery", items: [{url, description?, spoiler?}]} (1..10 pictures or videos)
+ {type: "section", texts: [text] (1..3), accessory: {kind: "thumbnail", url, description?, spoiler?} | {kind: "button", buttonId}}
+ {type: "actions", buttons: [buttonId] (1..5)} or {type: "actions", selectMenuId}  one row holds buttons or one menu, not both
+Buttons and menus are NOT written here: create them first (component_save returns the id) and point at them by id. Each button or menu may appear once in a layout. Blocks get their ids automatically.
+At most 40 components in total (a section counts 1 + its texts + 1, a row 1 + its buttons), 4000 characters of text in all. ${PLACEHOLDERS}. Image links must be http(s) or a placeholder like {user.avatar}.`,
   },
 };
 
@@ -103,6 +117,7 @@ export const WRITABLE_KINDS: ComponentKind[] = [
   "select_menu",
   "modal",
   "scenario",
+  "layout",
 ];
 
 /** The components of a server as they will be once the changes queued so far are confirmed. */
@@ -440,6 +455,173 @@ function resolveMany(
   return out;
 }
 
+const LAYOUT_ISSUES: Record<LayoutIssue["code"], string> = {
+  nameLength: "name: 1 to {max} characters",
+  empty: "it has no content",
+  tooManyComponents:
+    "{count} components, at most {max} (a section counts its texts and accessory, a row its buttons)",
+  textTooLong: "{length} characters of text, at most {max} in all",
+  textEmpty: "the text is empty",
+  galleryEmpty: "a gallery needs at least one item",
+  galleryTooMany: "a gallery holds at most {max} items",
+  mediaUrlInvalid: "the url must be an http(s) link or a placeholder",
+  descriptionTooLong: "description: at most {max} characters",
+  sectionTexts: "a section needs 1 to {max} texts",
+  sectionAccessoryMissing:
+    "a section needs an accessory: a thumbnail {kind, url} or a button {kind, buttonId}",
+  buttonMissing: 'there is no button with id "{id}"; create it first with component_save',
+  selectMenuMissing: 'there is no select menu with id "{id}"; create it first with component_save',
+  duplicateInteractive:
+    'the button or menu "{id}" is used twice; each may appear once in a message',
+  rowEmpty: "a row needs buttons or a select menu",
+  rowMixed: "a row holds buttons or one select menu, not both",
+  rowTooManyButtons: "a row holds at most {max} buttons",
+  accentColorInvalid: 'accentColor must look like "#5865F2"',
+  duplicateId: "two blocks share an id",
+  unknownType: "unknown block type; use container, text, separator, gallery, section or actions",
+};
+
+function layoutIssueText(issue: LayoutIssue): string {
+  const text = LAYOUT_ISSUES[issue.code].replace(/\{(\w+)\}/g, (_, key) =>
+    String(issue.params?.[key] ?? ""),
+  );
+  return `${issue.path}: ${text}`;
+}
+
+const SPACINGS = ["small", "large"] as const;
+
+/** One piece of a layout in its stored shape. Unknown keys are dropped; plain words are accepted for lists. */
+function layoutPiece(raw: any): LayoutContainerChild | { type: "unknown"; id: string } {
+  const id = str(raw?.id) ?? generateID();
+  const list = (value: unknown): unknown[] =>
+    Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
+
+  switch (raw?.type) {
+    case "text":
+      return { type: "text", id, content: str(raw.content ?? raw.text ?? raw.markdown) ?? "" };
+
+    case "separator":
+      return {
+        type: "separator",
+        id,
+        divider: flag(raw.divider) ?? true,
+        spacing: SPACINGS.includes(raw.spacing) ? raw.spacing : "small",
+      };
+
+    case "gallery":
+      return {
+        type: "gallery",
+        id,
+        items: list(raw.items).map((item: any) =>
+          typeof item === "string"
+            ? { url: item }
+            : compact({
+                url: str(item?.url) ?? "",
+                description: str(item?.description),
+                spoiler: flag(item?.spoiler),
+              }),
+        ) as { url: string }[],
+      };
+
+    case "section": {
+      const accessory = raw.accessory ?? {};
+      const asButton = accessory.kind === "button" || (!accessory.kind && accessory.buttonId);
+      return {
+        type: "section",
+        id,
+        texts: list(raw.texts ?? raw.text).map((text) => String(text ?? "")),
+        accessory: asButton
+          ? { kind: "button", buttonId: str(accessory.buttonId) ?? "" }
+          : compact({
+              kind: "thumbnail" as const,
+              url: str(accessory.url) ?? "",
+              description: str(accessory.description),
+              spoiler: flag(accessory.spoiler),
+            }),
+      };
+    }
+
+    case "actions":
+      return {
+        type: "actions",
+        id,
+        buttons: list(raw.buttons).map((button) => String(button)),
+        selectMenuId: str(raw.selectMenuId ?? raw.selectMenu) ?? null,
+      };
+
+    default:
+      return { type: "unknown", id };
+  }
+}
+
+function accent(value: unknown): string | number | null {
+  if (typeof value === "number") return value;
+  const text = str(value);
+  if (!text) return null;
+  return /^[0-9a-f]{6}$/i.test(text) ? `#${text}` : text;
+}
+
+/**
+ * A layout (Components V2) as the dashboard's builder stores it. The shared checks decide what is
+ * valid; a trial build then makes sure Discord's own builders accept every piece.
+ */
+async function checkLayout(
+  library: ComponentLibrary,
+  raw: any,
+  id: string,
+): Promise<Checked<LayoutCustom>> {
+  const components = (Array.isArray(raw.components) ? raw.components : []).map(
+    (block: any): LayoutComponent => {
+      if (block?.type !== "container") return layoutPiece(block) as LayoutComponent;
+      return {
+        type: "container",
+        id: str(block.id) ?? generateID(),
+        accentColor: accent(block.accentColor),
+        spoiler: flag(block.spoiler) ?? false,
+        children: (Array.isArray(block.children) ? block.children : []).map(
+          (child: any) =>
+            (child?.type === "container"
+              ? { type: "container", id: generateID() }
+              : layoutPiece(child)) as LayoutContainerChild,
+        ),
+      };
+    },
+  );
+
+  const item: LayoutCustom = { id, name: str(raw.name) ?? "", components };
+  const buttons = (await library.items("button")) as ButtonCustom[];
+  const selectMenus = (await library.items("select_menu")) as SelectMenuCustom[];
+
+  const errors = collectLayoutIssues(item, { buttons, selectMenus }).map(layoutIssueText);
+  if (errors.length > 0) return { ok: false, errors: errors.slice(0, 12) };
+
+  // Nothing is dropped silently: a piece the builders refuse is an error here. The build uses a
+  // sample member so placeholders such as {user.avatar} turn into links like they will when sent;
+  // one that only has a value at run time ({input.0}, {var.x}) is left to the shared check above.
+  const warnings: string[] = [];
+  const built = buildLayoutPayload(
+    item,
+    { buttons, selectMenus },
+    {
+      user: {
+        id: "1",
+        name: "member",
+        displayName: "Member",
+        mention: "<@1>",
+        avatar: "https://cdn.discordapp.com/embed/avatars/0.png",
+      },
+      channel: { id: "1", name: "channel", mention: "<#1>" },
+      guild: { id: "1", name: "server", icon: "https://cdn.discordapp.com/embed/avatars/0.png" },
+    },
+    { onWarn: (message: string) => warnings.push(message) },
+  );
+  if (!built) return { ok: false, errors: ["nothing in it can be shown"] };
+  const real = warnings.filter((message) => !/after substitution/i.test(message));
+  if (real.length > 0) return { ok: false, errors: real.slice(0, 8) };
+
+  return { ok: true, item };
+}
+
 async function checkScenario(
   ctx: ToolContext,
   library: ComponentLibrary,
@@ -629,6 +811,17 @@ async function checkScenario(
     buttons: (await library.items("button")) as ButtonCustom[],
     layouts: (await library.items("layout")) as LayoutCustom[],
   };
+  // One component can continue one step only, or the bot could not tell which scenario an answer belongs to.
+  const answered = new Map<string, string>();
+  for (const other of (await library.items("scenario")) as ScenarioCustom[]) {
+    if (other.id === id) continue;
+    for (const step of other.steps ?? []) {
+      for (const componentId of Object.keys(step.onInteraction ?? {})) {
+        answered.set(componentId, other.name);
+      }
+    }
+  }
+
   steps.forEach((step, index) => {
     const where = `steps[${index}]`;
     for (const key of ["onSuccess", "onFailure"] as const) {
@@ -647,6 +840,11 @@ async function checkScenario(
       if (!shown.has(componentId)) {
         errors.push(
           `${where}.onInteraction: this step does not show the component "${componentId}"`,
+        );
+      }
+      if (answered.has(componentId)) {
+        errors.push(
+          `${where}.onInteraction: the scenario "${answered.get(componentId)}" already continues from "${componentId}"`,
         );
       }
     }
@@ -751,7 +949,9 @@ export async function prepareComponent(
           ? checkSelectMenu(merged, itemId)
           : kind === "modal"
             ? checkModal(merged, itemId, ctx.discordGuild.id)
-            : await checkScenario(ctx, library, merged, itemId, existing);
+            : kind === "layout"
+              ? await checkLayout(library, merged, itemId)
+              : await checkScenario(ctx, library, merged, itemId, existing);
 
   if (!checked.ok) return checked;
   return { ok: true, item: checked.item as Record<string, any>, created: !existing };
