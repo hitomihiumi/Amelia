@@ -697,15 +697,20 @@ function locate(key: string): { entry: Entry; section: Section; path: string[] }
 
 /** The stored settings, one top-level branch per query. */
 class Snapshot {
-  private branches = new Map<string, any>();
+  private values = new Map<string, any>();
   constructor(private guild: GuildStore) {}
 
+  /** Read all the given paths with one query, so the reads that follow cost nothing. */
+  async preload(paths: string[]): Promise<void> {
+    const missing = [...new Set(paths)].filter((path) => !this.values.has(path));
+    if (missing.length === 0) return;
+    const values = await this.guild.getMany(missing);
+    missing.forEach((path, index) => this.values.set(path, values[index]));
+  }
+
   async read(path: string): Promise<any> {
-    const [top, ...rest] = path.split(".");
-    if (!this.branches.has(top)) this.branches.set(top, (await this.guild.get(top)) ?? {});
-    let node = this.branches.get(top);
-    for (const key of rest) node = node?.[key];
-    return node;
+    if (!this.values.has(path)) this.values.set(path, await this.guild.get(path));
+    return this.values.get(path);
   }
 
   async entry(entry: Entry): Promise<unknown> {
@@ -937,6 +942,13 @@ function diffLine(key: string, op: SettingOpKind, result: Extract<Updated, { ok:
  */
 export async function planSettings(ctx: ToolContext, ops: SettingOp[]): Promise<PlannedSettings> {
   const snapshot = new Snapshot(ctx.guild);
+  // Everything the changes touch is read in one query, not once per change.
+  await snapshot.preload(
+    ops.flatMap((op) => {
+      const found = locate(String(op.key ?? "").trim());
+      return found ? [found.entry.key] : [];
+    }),
+  );
   const working = new Map<string, { entry: Entry; value: unknown }>();
   const sections = new Set<Section>();
   const errors: string[] = [];
@@ -1019,14 +1031,17 @@ export async function applySettings(
   const planned = await planSettings(ctx, ops);
   if (!planned.ok) return planned;
 
+  // All the confirmed changes are one write.
   const touched = new Set<string>();
+  const entries: Array<[string, unknown]> = [];
   for (const { entry, value } of planned.plan.writes) {
-    await ctx.guild.set(entry.key, value);
+    entries.push([entry.key, value]);
     for (const [path, extra] of Object.entries(entry.also?.(value) ?? {})) {
-      await ctx.guild.set(path, extra);
+      entries.push([path, extra]);
     }
     touched.add(entry.key);
   }
+  await ctx.guild.setMany(entries);
 
   // Once, however many of the changed sections ask for it.
   const notes = planned.plan.sections.some((section) => section.syncsAutoMod?.(touched))
@@ -1061,6 +1076,7 @@ export async function describeSection(ctx: ToolContext, id: string): Promise<str
   if (!section) return null;
 
   const snapshot = new Snapshot(ctx.guild);
+  await snapshot.preload(section.entries.map((entry) => entry.key));
   const lines = [`${section.id}: ${section.title}`, "key: allowed = current"];
   for (const entry of section.entries) {
     lines.push(...leaves(entry.key, entry.spec, await snapshot.entry(entry), ctx, entry.note));

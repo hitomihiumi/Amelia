@@ -45,6 +45,14 @@ export class Guild {
   }
 
   /**
+   * Get several paths with ONE database query (ASYNC - must use await).
+   * Values come back in the order of `paths`. Prefer it over awaiting `get` one after another.
+   */
+  public async getMany(paths: string[]): Promise<any[]> {
+    return await this.db.getMany(paths);
+  }
+
+  /**
    * Set value by path (ASYNC - must use await)
    * Supports both literal paths (with type checking) and dynamic paths
    */
@@ -55,6 +63,14 @@ export class Guild {
   public async set(path: string, value: any): Promise<void>;
   public async set(path: string, value: any): Promise<void> {
     return await this.db.set(path as any, value);
+  }
+
+  /**
+   * Set several paths with ONE database write (ASYNC - must use await).
+   * Prefer it over awaiting `set` repeatedly when one event changes several paths.
+   */
+  public async setMany(entries: Array<[string, any]>): Promise<void> {
+    return await this.db.setMany(entries);
   }
 
   /**

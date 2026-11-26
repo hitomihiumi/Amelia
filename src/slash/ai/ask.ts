@@ -14,7 +14,7 @@ import {
   describeFailure,
   hasAiAccess,
   isAiConfigured,
-  loadAiSettings,
+  normalizeAiSettings,
   markAiReply,
   planAttachment,
   prepareAttachments,
@@ -69,7 +69,10 @@ module.exports = {
     if (!interaction.guild || !interaction.channel) return;
 
     const guild = new Guild(client, interaction.guild);
-    const lang = (await guild.get("settings.language")) as string;
+    const [storedAi, lang] = (await guild.getMany(["ai", "settings.language"])) as [
+      unknown,
+      string,
+    ];
     const refuse = (
       key: "ai.not_configured" | "ai.premium_required" | "ai.disabled" | "ai.channel_ignored",
     ) =>
@@ -81,7 +84,7 @@ module.exports = {
     if (!isAiConfigured()) return refuse("ai.not_configured");
     if (!(await hasAiAccess(interaction.guild.id))) return refuse("ai.premium_required");
 
-    const settings = await loadAiSettings(guild);
+    const settings = normalizeAiSettings(storedAi);
     if (!settings.enabled) return refuse("ai.disabled");
 
     const channel = interaction.channel;

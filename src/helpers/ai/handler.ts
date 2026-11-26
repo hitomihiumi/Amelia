@@ -23,8 +23,8 @@ const MAX_REPLY_MESSAGES_CODE = 4;
 const REPLY_CONTEXT_CHARS = 300;
 
 /** Settings of a server with the defaults filled in, whatever the database holds. */
-export async function loadAiSettings(guild: Guild): Promise<AiSettings> {
-  const raw = ((await guild.get("ai")) ?? {}) as Partial<AiSettings>;
+export function normalizeAiSettings(stored: unknown): AiSettings {
+  const raw = (stored ?? {}) as Partial<AiSettings>;
   return {
     ...DEFAULT_AI_SETTINGS,
     ...raw,
@@ -33,6 +33,10 @@ export async function loadAiSettings(guild: Guild): Promise<AiSettings> {
     limits: { ...DEFAULT_AI_LIMITS, ...(raw.limits ?? {}) },
     options: normalizeAiOptions(raw.options),
   };
+}
+
+export async function loadAiSettings(guild: Guild): Promise<AiSettings> {
+  return normalizeAiSettings(await guild.get("ai"));
 }
 
 /** A relative Discord timestamp, shown in the member's own language and clock. */
@@ -142,7 +146,9 @@ export async function handleAiMessage(client: Client, message: Message, guild: G
   if (!isAiConfigured() || !client.user || !message.guild || !message.member) return false;
   if (!message.channel.isSendable()) return false;
 
-  const settings = await loadAiSettings(guild);
+  // This runs for every message of every server: the settings and the language come in one query.
+  const [storedAi, lang] = (await guild.getMany(["ai", "settings.language"])) as [unknown, string];
+  const settings = normalizeAiSettings(storedAi);
   if (!settings.enabled || inList(settings.ignore_channels, message)) return false;
 
   const mentioned = message.mentions.has(client.user, {
@@ -186,8 +192,6 @@ export async function handleAiMessage(client: Client, message: Message, guild: G
 
   // Premium ended since the server turned the AI on: stay silent instead of nagging in chat.
   if (!(await hasAiAccess(message.guild.id))) return false;
-
-  const lang = (await guild.get("settings.language")) as string;
 
   // An administrator may ask for changes; for everyone else the AI stays a chat. The check is
   // made here, on the member who wrote the message, and again when a plan is confirmed.

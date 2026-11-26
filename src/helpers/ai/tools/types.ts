@@ -3,7 +3,11 @@ import type { Client, Guild as DiscordGuild, GuildMember } from "discord.js";
 /** The part of the guild helper the tools need: values by path. */
 export interface GuildStore {
   get(path: string): Promise<any>;
+  /** Several paths in one query, in the order asked. */
+  getMany(paths: string[]): Promise<any[]>;
   set(path: string, value: any): Promise<void>;
+  /** Several paths in one write. */
+  setMany(entries: Array<[string, any]>): Promise<void>;
 }
 
 /** Who asked, and where. Tools only exist for a server administrator. */
