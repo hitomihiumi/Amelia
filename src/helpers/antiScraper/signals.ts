@@ -6,9 +6,19 @@ import {
   MANUAL_KINDS,
   SCRAPER_EVIDENCE_TTL_DAYS,
   SCRAPER_WEIGHTS,
-  SUPPORTING_KINDS,
-  SUPPORTING_SCORE_CAP,
   type ScraperEvidenceKind,
+  isSupporting,
+  scoreOf,
+} from "../../types/helpers/AntiScraperSchema";
+
+// The score itself is shared with the dashboard, so it lives next to the types.
+export {
+  type StoredEvidence,
+  canConfirm,
+  evidenceCounts,
+  guildsOf,
+  isSupporting,
+  scoreOf,
 } from "../../types/helpers/AntiScraperSchema";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -39,21 +49,6 @@ export interface SignalDraft {
   reporterId?: string | null;
   /** Unique per observation, so the same thing is never counted twice. */
   dedupeKey: string;
-}
-
-/** Evidence as stored, the fields the score needs. */
-export interface StoredEvidence {
-  kind: string;
-  weight: number;
-  automatic: boolean;
-  guildId: string | null;
-  data: unknown;
-  createdAt: Date;
-  expiresAt: Date | null;
-}
-
-export function isSupporting(kind: ScraperEvidenceKind): boolean {
-  return SUPPORTING_KINDS.includes(kind);
 }
 
 export function isManual(kind: ScraperEvidenceKind): boolean {
@@ -132,64 +127,12 @@ export function crossGuildWeight(guilds: number, minGuilds: number): number {
   return (guilds - minGuilds + 1) * SCRAPER_WEIGHTS.cross_guild_join;
 }
 
-/**
- * Whether a piece of evidence still counts: not expired and, for an account an administrator
- * cleared, only what was seen after the review.
- */
-export function evidenceCounts(
-  evidence: StoredEvidence,
-  now: Date,
-  clearedAt: Date | null,
-): boolean {
-  if (evidence.expiresAt && evidence.expiresAt.getTime() <= now.getTime()) return false;
-  if (clearedAt && evidence.createdAt.getTime() <= clearedAt.getTime()) return false;
-  return true;
-}
-
-/** Score of an account: its evidence that still counts, supporting signals capped. */
-export function scoreOf(evidence: StoredEvidence[], now: Date, clearedAt: Date | null): number {
-  let strong = 0;
-  let supporting = 0;
-  for (const item of evidence) {
-    if (!evidenceCounts(item, now, clearedAt)) continue;
-    if (isSupporting(item.kind as ScraperEvidenceKind)) supporting += item.weight;
-    else strong += item.weight;
-  }
-  return strong + Math.min(supporting, SUPPORTING_SCORE_CAP);
-}
-
 /** Score of signals that are not stored, counted the same way as stored evidence. */
 export function draftScore(signals: SignalDraft[], now = new Date()): number {
   return scoreOf(
     signals.map((signal) => ({ ...signal, createdAt: now, expiresAt: null })),
     now,
     null,
-  );
-}
-
-/** Servers the evidence comes from: their own server, or every server of a burst. */
-export function guildsOf(evidence: StoredEvidence[]): Set<string> {
-  const guilds = new Set<string>();
-  for (const item of evidence) {
-    if (item.guildId) guilds.add(item.guildId);
-    const listed = (item.data as { guilds?: unknown } | null)?.guilds;
-    if (Array.isArray(listed)) {
-      for (const id of listed) if (typeof id === "string") guilds.add(id);
-    }
-  }
-  return guilds;
-}
-
-/**
- * Whether the evidence would let a site administrator confirm the account. Reports alone are not
- * enough: at least one signal the bot saw itself has to still count.
- */
-export function canConfirm(evidence: StoredEvidence[], now: Date): boolean {
-  return evidence.some(
-    (item) =>
-      item.automatic &&
-      !isSupporting(item.kind as ScraperEvidenceKind) &&
-      evidenceCounts(item, now, null),
   );
 }
 

@@ -195,3 +195,67 @@ export function scraperLevel(
   if (score >= SCRAPER_LEVEL_THRESHOLDS.watch) return "watch";
   return "clear";
 }
+
+/** Evidence as stored, the fields the score needs. */
+export interface StoredEvidence {
+  kind: string;
+  weight: number;
+  automatic: boolean;
+  guildId: string | null;
+  data: unknown;
+  createdAt: Date;
+  expiresAt: Date | null;
+}
+
+export function isSupporting(kind: string): boolean {
+  return SUPPORTING_KINDS.includes(kind as ScraperEvidenceKind);
+}
+
+/**
+ * Whether a piece of evidence still counts: not expired and, for an account an administrator
+ * cleared, only what was seen after the review.
+ */
+export function evidenceCounts(
+  evidence: StoredEvidence,
+  now: Date,
+  clearedAt: Date | null,
+): boolean {
+  if (evidence.expiresAt && evidence.expiresAt.getTime() <= now.getTime()) return false;
+  if (clearedAt && evidence.createdAt.getTime() <= clearedAt.getTime()) return false;
+  return true;
+}
+
+/** Score of an account: its evidence that still counts, supporting signals capped. */
+export function scoreOf(evidence: StoredEvidence[], now: Date, clearedAt: Date | null): number {
+  let strong = 0;
+  let supporting = 0;
+  for (const item of evidence) {
+    if (!evidenceCounts(item, now, clearedAt)) continue;
+    if (isSupporting(item.kind)) supporting += item.weight;
+    else strong += item.weight;
+  }
+  return strong + Math.min(supporting, SUPPORTING_SCORE_CAP);
+}
+
+/** Servers the evidence comes from: their own server, or every server of a burst. */
+export function guildsOf(evidence: StoredEvidence[]): Set<string> {
+  const guilds = new Set<string>();
+  for (const item of evidence) {
+    if (item.guildId) guilds.add(item.guildId);
+    const listed = (item.data as { guilds?: unknown } | null)?.guilds;
+    if (Array.isArray(listed)) {
+      for (const id of listed) if (typeof id === "string") guilds.add(id);
+    }
+  }
+  return guilds;
+}
+
+/**
+ * Whether the evidence lets a site administrator confirm the account. Reports alone are not
+ * enough: at least one strong signal the bot saw itself has to still count.
+ */
+export function canConfirm(evidence: StoredEvidence[], now: Date): boolean {
+  return evidence.some(
+    (item) => item.automatic && !isSupporting(item.kind) && evidenceCounts(item, now, null),
+  );
+}
