@@ -2469,6 +2469,82 @@ export interface TranslationSchema {
   };
 
   // Events
+  anti_scraper: {
+    levels: {
+      clear: string;
+      watch: string;
+      high: string;
+      confirmed: string;
+      cleared: string;
+    };
+    kinds: {
+      cross_guild_join: string;
+      spammer_flag: string;
+      quarantined: string;
+      shared_avatar: string;
+      report: string;
+      inactive: string;
+      onboarding: string;
+      young_account: string;
+      default_avatar: string;
+    };
+    modes: {
+      shadow: string;
+      alert: string;
+    };
+    alert: {
+      title: string;
+      description: string;
+      footer: string;
+    };
+    check: {
+      title: string;
+      not_found: string;
+      live: string;
+      none: string;
+      level: string;
+      score: string;
+      created: string;
+      guilds: string;
+      first_seen: string;
+      last_seen: string;
+      evidence: string;
+      evidence_entry: string;
+      more: string;
+      review_note: string;
+      reasons: string;
+    };
+    scan: {
+      title: string;
+      empty: string;
+      entry: string;
+      footer: string;
+      fetch_failed: string;
+    };
+    report: {
+      success: string;
+      not_sharing: string;
+      bot: string;
+      self: string;
+    };
+    settings: {
+      title: string;
+      hint: string;
+      enabled: string;
+      mode: string;
+      share: string;
+      alert_channel: string;
+      log_channel_fallback: string;
+      threshold: string;
+      inactive_days: string;
+      on: string;
+      off: string;
+      no_permission: string;
+      channel_invalid: string;
+      updated: string;
+    };
+  };
+
   events: {
     message_create: {
       prefix: string;
