@@ -169,3 +169,67 @@ export function settingsEmbed(
       },
     );
 }
+
+/**
+ * What the owner of an account sees about it (`/user standing`): the level and what it is based on,
+ * without the weights and thresholds, the same as the standing page of the website.
+ */
+export function standingEmbed(
+  client: Client,
+  lang: string,
+  user: User,
+  account: AccountWithEvidence | null,
+  url: string | null,
+): EmbedBuilder {
+  const now = new Date();
+  const level = account ? scraperLevel(account.status, account.score) : "clear";
+  // A record below the first level stays private: it changes nothing for the owner.
+  const counting =
+    account && level !== "clear" && level !== "cleared"
+      ? account.evidence.filter((item) => evidenceCounts(item, now, account.clearedAt))
+      : [];
+
+  const lines = counting
+    .slice(0, MAX_EVIDENCE_LINES)
+    .map((item) =>
+      t(
+        client,
+        lang,
+        "anti_scraper.check.evidence_entry",
+        kindLabel(client, lang, item.kind),
+        String(unix(item.createdAt)),
+      ),
+    );
+  if (counting.length > MAX_EVIDENCE_LINES) {
+    lines.push(
+      t(client, lang, "anti_scraper.check.more", String(counting.length - MAX_EVIDENCE_LINES)),
+    );
+  }
+
+  const embed = new EmbedBuilder()
+    .setColor(LEVEL_COLORS[level])
+    .setTitle(t(client, lang, "anti_scraper.standing.title"))
+    .setThumbnail(user.displayAvatarURL({ size: 128 }))
+    .addFields(
+      {
+        name: t(client, lang, "anti_scraper.check.level"),
+        value: t(client, lang, `anti_scraper.levels.${level}` as any),
+      },
+      {
+        name: t(client, lang, "anti_scraper.standing.meaning"),
+        value: t(client, lang, `anti_scraper.standing.explain.${level}` as any),
+      },
+    );
+
+  if (lines.length) {
+    embed.addFields({
+      name: t(client, lang, "anti_scraper.check.reasons"),
+      value: lines.join("\n").slice(0, 1024),
+    });
+  }
+  if (url) {
+    embed.addFields({ name: t(client, lang, "anti_scraper.standing.link"), value: url });
+  }
+
+  return embed;
+}

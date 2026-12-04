@@ -91,11 +91,19 @@ All under `/antiscraper`, for moderators (the moderation roles or `Moderate Memb
 | `/antiscraper report <user> <reason>` | report to the shared database (servers that share only) |
 | `/antiscraper settings [...]` | show or change the settings (`Manage Server`) |
 
+Anyone can run `/user standing`: the level of their own account and what it is based on (kinds and
+dates, no weights), with a link to the standing page of the website. Records below the first level
+are not shown: they change nothing for the owner.
+
 ## Background pass
 
 Every 10 minutes (`src/helpers/antiScraper/scheduler.ts`):
 
 - members past `inactive_after_days` without activity are marked, 200 per server and pass;
+- owners are told by direct message (in the language of the last server the account was seen on)
+  about the answer to their appeal, about a confirmation, and about a clearing that follows a
+  confirmation they were told about (`ScraperAccount.notifiedStatus`, `ScraperAppeal.notifiedAt`);
+  25 per pass, with a link to `DASHBOARD_URL/profile/standing`;
 - scores of accounts whose evidence expired are recounted;
 - once an hour: accounts at 0 not seen for 90 days are deleted (unless an appeal is pending), as is
   evidence expired for 90 days and activity rows older than 30 (checked) or 60 days.
@@ -107,7 +115,14 @@ was seen on, and the reason of a report. Never message content. Servers take par
 database only when they opt in. The website (phase 2) shows each person their own record and lets them
 appeal.
 
-## Admin panel
+## Website
 
-`/admin/scrapers` on the website: the review queue (high scores first), the evidence of an account,
-confirm / clear / back to review / delete.
+- `/scrapers`: public lookup by id (by username for signed-in people, confirmed accounts only).
+  Shows "no record", "under suspicion" without details, or "confirmed" with the kinds of evidence.
+  Rate limited in Redis.
+- `/api/scrapers/{id}` and `/api/scrapers/search?q=`: the same as JSON.
+- `/profile/standing`: the owner's own level, reasons and their expiry, and the appeal form (one
+  open appeal at a time, 30 days after a rejection before the next).
+- `/dashboard/{guild}/moderation/scrapers`: the settings above and the accounts seen on the server.
+- `/admin/scrapers`: the review queue (high scores, reports and open appeals), the evidence of an
+  account, confirm / clear / back to review / delete, and the answer to appeals.

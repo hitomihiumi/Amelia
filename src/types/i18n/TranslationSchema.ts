@@ -2543,6 +2543,38 @@ export interface TranslationSchema {
       channel_invalid: string;
       updated: string;
     };
+    standing: {
+      title: string;
+      meaning: string;
+      link: string;
+      explain: {
+        clear: string;
+        watch: string;
+        high: string;
+        confirmed: string;
+        cleared: string;
+      };
+    };
+    dm: {
+      confirmed: {
+        title: string;
+        text: string;
+      };
+      cleared: {
+        title: string;
+        text: string;
+      };
+      appeal_approved: {
+        title: string;
+        text: string;
+      };
+      appeal_rejected: {
+        title: string;
+        text: string;
+      };
+      response: string;
+      details: string;
+    };
   };
 
   events: {

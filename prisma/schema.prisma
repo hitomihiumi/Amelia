@@ -585,6 +585,7 @@ model ScraperAccount {
   reviewedAt       DateTime?
   reviewNote       String?
   clearedAt        DateTime? // Last time an administrator cleared it: evidence from before no longer counts
+  notifiedStatus   String? // Last status the owner was told about in a direct message
   updatedAt        DateTime  @updatedAt
 
   evidence ScraperEvidence[]
@@ -628,6 +629,7 @@ model ScraperAppeal {
   handledBy     String?
   handledAt     DateTime?
   cooldownUntil DateTime? // No new appeal before this moment after a rejection
+  notifiedAt    DateTime? // When the bot told the author about the decision
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

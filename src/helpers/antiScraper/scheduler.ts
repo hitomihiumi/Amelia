@@ -11,6 +11,7 @@ import {
 } from "./AntiScraperService";
 import { alertGuild } from "./alerts";
 import { enabledAntiScraperGuilds } from "./settings";
+import { notifyOwners } from "./notifications";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -165,6 +166,9 @@ export async function runAntiScraperPass(client: Client): Promise<void> {
   try {
     await checkInactive(client).catch((error) =>
       console.error("[AntiScraper] Inactivity check failed:", error),
+    );
+    await notifyOwners(client).catch((error) =>
+      console.error("[AntiScraper] Notifying the owners failed:", error),
     );
     await recountExpired().catch((error) =>
       console.error("[AntiScraper] Recounting expired evidence failed:", error),

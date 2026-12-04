@@ -2630,6 +2630,38 @@ export const en: TranslationSchema = {
       channel_invalid: "The bot cannot send embeds to this channel",
       updated: "✅ Settings saved",
     },
+    standing: {
+      title: "🛡️ Account standing",
+      meaning: "What it means",
+      link: "Details and appeal",
+      explain: {
+        clear: "The anti-scraper does not suspect your account of anything.",
+        watch: "The bot noticed signs that look like automated scraping. Nothing is restricted, the bot keeps watching.",
+        high: "High suspicion: the moderators of protected servers are alerted when you join them.",
+        confirmed: "Administrators confirmed that the account scrapes servers. Protected servers may restrict your access.",
+        cleared: "The suspicions were reviewed and cleared by the administrators.",
+      },
+    },
+    dm: {
+      confirmed: {
+        title: "🛡️ Account marked as a self-bot",
+        text: "Amelia's administrators reviewed the signals and confirmed that your account scrapes servers. If this is a mistake, appeal on the website.",
+      },
+      cleared: {
+        title: "🛡️ Suspicions cleared",
+        text: "Amelia's administrators reviewed the decision: your account is no longer listed as a self-bot.",
+      },
+      appeal_approved: {
+        title: "✅ Appeal approved",
+        text: "Your appeal was approved and the suspicions were cleared from your account.",
+      },
+      appeal_rejected: {
+        title: "❌ Appeal rejected",
+        text: "Your appeal was rejected. You can file a new one in 30 days.",
+      },
+      response: "Administrator's answer",
+      details: "Details",
+    },
   },
 
   events: {
