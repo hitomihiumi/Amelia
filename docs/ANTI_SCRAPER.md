@@ -168,10 +168,10 @@ appeal.
 
 ## Website
 
-- `/scrapers`: public lookup by id (by username for signed-in people, confirmed accounts only).
-  Shows "no record", "under suspicion" without details, or "confirmed" with the kinds of evidence.
-  Rate limited in Redis.
-- `/api/scrapers/{id}` and `/api/scrapers/search?q=`: the same as JSON.
+- `/scrapers` (in the user menu, signed-in people only): lookup by id, mention, or username
+  (confirmed accounts only). Shows "no record", "under suspicion" without details, or "confirmed"
+  with the kinds of evidence. 60 checks per 10 minutes per account, in Redis.
+- `/api/scrapers/{id}` and `/api/scrapers/search?q=`: the same as JSON, for signed-in people.
 - `/profile/standing`: the owner's own level, reasons and their expiry, and the appeal form (one
   open appeal at a time, 30 days after a rejection before the next).
 - `/dashboard/{guild}/moderation/scrapers`: the settings above, the trap and the visits of its beacon,
