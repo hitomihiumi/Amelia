@@ -18,6 +18,9 @@ tells the moderators. Kicks and bans come once the weights are tuned on real dat
 | `quarantined` | Discord's quarantine flag | 40 | 180 days |
 | `shared_avatar` | same avatar hash as a **confirmed** account | 30 | 90 days |
 | `report` | `/antiscraper report` by a moderator of a server that shares, one per server | 15 | 90 days |
+| `honeypot` | reacted to, pressed or wrote under the bait of a trap channel | 60 | 180 days |
+| `cohort` | joined within 10 minutes of 2+ other accounts named the same way, created within 3 days of each other | 20 | 90 days |
+| `import` | listed in a public list imported by a site administrator (manual, like reports) | 20 / 40 / 60 | 180 days |
 | `inactive` | `inactive_after_days` (7) after joining, no message and no voice join yet | 10 | 60 days |
 | `onboarding` | same check, the server has onboarding and it was never started | 10 | 60 days |
 | `young_account` | account younger than 30 days (7 days: 10) | 5 / 10 | 30 days |
@@ -38,6 +41,52 @@ the joins form a burst with one evidence record (`cross_guild_join:{userId}:{bur
 server raises its weight instead of adding a second record. When a burst is found, every server of
 the burst is checked for an alert, not only the last one: the first servers were below the threshold
 when the account joined them.
+
+### Trap channel
+
+`/antiscraper honeypot action:setup [name] [hide_from]` makes a text channel at the bottom of the
+server with a bait that looks like a Discord Nitro giveaway: an embed, a 🎉 reaction and a button.
+The topic and the footer tell people not to touch it; self-bots that join giveaways on their own do
+not read. `@everyone` may see and react but not write; `hide_from` (for example the role given after
+verification) does not see the channel at all, which keeps real members out of it. The bot needs
+Manage Channels, Manage Roles, Manage Messages, Add Reactions and Embed Links.
+
+Touching the bait (reaction, button, or a message where nobody may write) adds `honeypot` evidence on
+servers that share, removes the reaction, and always alerts the moderators in `alert` mode, whatever
+the threshold (`scraper:alerted:*:honeypot:*`). Moderators are ignored, so they can test it. The
+button answers the truth: it is a trap, and a person who pressed it by mistake should tell the
+moderators.
+
+The trap is stored in `moderation.anti_scraper.honeypot` (`channel_id`, `message_id`, `beacon`).
+`action:remove` deletes the channel.
+
+### Beacon
+
+When `DASHBOARD_URL` is set, the bait carries a link `DASHBOARD_URL/c/<token>` (`ScraperBeacon`). The
+website redirects every visitor to the home page and records the visit (`ScraperBeaconHit`: time,
+shortened user agent, referrer host, salted hash of the address — never the address), once per
+address and hour, ignoring the previews chat apps make (Discordbot and the like). Visits mean the
+channel was copied somewhere; they cannot say who copied it. They are shown on the server's
+dashboard page and kept 180 days.
+
+### Batches and groups
+
+Joins of servers that share are also kept per server for 10 minutes (`scraper:cohort:<guild>`). Three
+or more fresh accounts with usernames of the same shape (`usernameShape`: `bot_1234` and `bot_9876`
+match) created within 3 days of each other form a batch: each gets `cohort` evidence and the group
+`cohort:<guild>:<first join>`.
+
+Once an hour, stored accounts that share an avatar get the group `avatar:<hash>` (a batch group is
+not overwritten); once one of them is confirmed, the others get `shared_avatar` evidence. The admin
+panel shows the group of an account and confirms in one go every member that may be confirmed.
+
+### Imported lists
+
+`/admin/scrapers/import` takes any text and keeps every number of 17–20 digits (up to 5000). Each
+account gets one `import` evidence per source (`ScraperImport.sourceKey`, so importing the same list
+again adds nothing), with the weight the administrator picked. Imports are manual evidence: they never
+allow confirming on their own. An import can be rolled back: its evidence goes, and accounts left with
+nothing are deleted.
 
 ### Activity
 
@@ -90,6 +139,7 @@ All under `/antiscraper`, for moderators (the moderation roles or `Moderate Memb
 | `/antiscraper scan` | look for the members of the server in the database, `watch` and above |
 | `/antiscraper report <user> <reason>` | report to the shared database (servers that share only) |
 | `/antiscraper settings [...]` | show or change the settings (`Manage Server`) |
+| `/antiscraper honeypot <setup\|remove> [name] [hide_from]` | create or remove the trap channel (`Manage Server`) |
 
 Anyone can run `/user standing`: the level of their own account and what it is based on (kinds and
 dates, no weights), with a link to the standing page of the website. Records below the first level
@@ -106,7 +156,8 @@ Every 10 minutes (`src/helpers/antiScraper/scheduler.ts`):
   25 per pass, with a link to `DASHBOARD_URL/profile/standing`;
 - scores of accounts whose evidence expired are recounted;
 - once an hour: accounts at 0 not seen for 90 days are deleted (unless an appeal is pending), as is
-  evidence expired for 90 days and activity rows older than 30 (checked) or 60 days.
+  evidence expired for 90 days, activity rows older than 30 (checked) or 60 days and beacon visits
+  older than 180 days; accounts that share an avatar are grouped.
 
 ## Data and privacy
 
@@ -123,6 +174,9 @@ appeal.
 - `/api/scrapers/{id}` and `/api/scrapers/search?q=`: the same as JSON.
 - `/profile/standing`: the owner's own level, reasons and their expiry, and the appeal form (one
   open appeal at a time, 30 days after a rejection before the next).
-- `/dashboard/{guild}/moderation/scrapers`: the settings above and the accounts seen on the server.
+- `/dashboard/{guild}/moderation/scrapers`: the settings above, the trap and the visits of its beacon,
+  and the accounts seen on the server.
 - `/admin/scrapers`: the review queue (high scores, reports and open appeals), the evidence of an
-  account, confirm / clear / back to review / delete, and the answer to appeals.
+  account and its group, confirm (one or the whole group) / clear / back to review / delete, and the
+  answer to appeals. `/admin/scrapers/import`: imported lists and their rollback.
+- `/c/<token>`: the beacon of a trap.

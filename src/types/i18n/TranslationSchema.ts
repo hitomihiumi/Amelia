@@ -2487,6 +2487,9 @@ export interface TranslationSchema {
       onboarding: string;
       young_account: string;
       default_avatar: string;
+      honeypot: string;
+      cohort: string;
+      import: string;
     };
     modes: {
       shadow: string;
@@ -2542,6 +2545,8 @@ export interface TranslationSchema {
       no_permission: string;
       channel_invalid: string;
       updated: string;
+      honeypot: string;
+      no_honeypot: string;
     };
     standing: {
       title: string;
@@ -2574,6 +2579,24 @@ export interface TranslationSchema {
       };
       response: string;
       details: string;
+    };
+    honeypot: {
+      channel_name: string;
+      topic: string;
+      bait_title: string;
+      bait_text: string;
+      bait_rules: string;
+      bait_footer: string;
+      button: string;
+      reply: string;
+      created: string;
+      removed: string;
+      none: string;
+      errors: {
+        disabled: string;
+        permissions: string;
+        exists: string;
+      };
     };
   };
 

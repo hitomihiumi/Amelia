@@ -11,6 +11,7 @@ import {
 } from "./AntiScraperService";
 import { alertGuild } from "./alerts";
 import { enabledAntiScraperGuilds } from "./settings";
+import { SCRAPER_WEIGHTS } from "../../types/helpers/AntiScraperSchema";
 import { notifyOwners } from "./notifications";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -130,6 +131,64 @@ async function recountExpired(): Promise<void> {
     expired.length < EXPIRY_BATCH ? now : (expired[expired.length - 1].expiresAt ?? now);
 }
 
+/** Beacon hits are kept this long. */
+const BEACON_HIT_DAYS = 180;
+
+/**
+ * Accounts of the database that share an avatar form a group (`avatar:<hash>`), so an administrator
+ * sees them together. A batch group (`cohort:`) is not overwritten. Once one of them is confirmed, the
+ * others get the shared-avatar evidence they would have got had they joined after it.
+ */
+async function groupByAvatar(): Promise<void> {
+  const shared = await prisma.scraperAccount.groupBy({
+    by: ["avatarHash"],
+    where: { avatarHash: { not: null } },
+    having: { userId: { _count: { gt: 1 } } },
+  });
+
+  for (const { avatarHash } of shared) {
+    if (!avatarHash) continue;
+    await prisma.scraperAccount.updateMany({
+      where: {
+        avatarHash,
+        OR: [{ clusterId: null }, { clusterId: { startsWith: "avatar:" } }],
+      },
+      data: { clusterId: `avatar:${avatarHash}` },
+    });
+
+    const members = await prisma.scraperAccount.findMany({
+      where: { avatarHash },
+      select: { userId: true, username: true, status: true, accountCreatedAt: true },
+    });
+    const confirmed = members.find((member) => member.status === "confirmed");
+    if (!confirmed) continue;
+
+    for (const member of members) {
+      if (member.status === "confirmed") continue;
+      await storeSignals(
+        {
+          id: member.userId,
+          username: member.username,
+          avatar: avatarHash,
+          flags: null,
+          createdAt: member.accountCreatedAt,
+          bot: false,
+        },
+        [
+          {
+            kind: "shared_avatar",
+            weight: SCRAPER_WEIGHTS.shared_avatar,
+            guildId: null,
+            automatic: true,
+            data: { match: confirmed.userId },
+            dedupeKey: `shared_avatar:${member.userId}:${avatarHash}`,
+          },
+        ],
+      );
+    }
+  }
+}
+
 /** Forget what no longer matters. */
 async function cleanUp(): Promise<void> {
   const now = Date.now();
@@ -144,6 +203,9 @@ async function cleanUp(): Promise<void> {
     },
   });
   await prisma.scraperEvidence.deleteMany({ where: { expiresAt: { lt: retention } } });
+  await prisma.scraperBeaconHit.deleteMany({
+    where: { createdAt: { lt: new Date(now - BEACON_HIT_DAYS * DAY_MS) } },
+  });
   await prisma.memberActivity.deleteMany({
     where: {
       OR: [
@@ -176,6 +238,9 @@ export async function runAntiScraperPass(client: Client): Promise<void> {
     // Clean-up is cheap but not urgent: once an hour.
     if (passes % 6 === 1) {
       await cleanUp().catch((error) => console.error("[AntiScraper] Clean-up failed:", error));
+      await groupByAvatar().catch((error) =>
+        console.error("[AntiScraper] Grouping by avatar failed:", error),
+      );
     }
   } finally {
     running = false;

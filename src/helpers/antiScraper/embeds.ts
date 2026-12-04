@@ -167,6 +167,13 @@ export function settingsEmbed(
         value: String(settings.inactive_after_days),
         inline: true,
       },
+      {
+        name: t(client, lang, "anti_scraper.settings.honeypot"),
+        value: settings.honeypot
+          ? `<#${settings.honeypot.channel_id}>`
+          : t(client, lang, "anti_scraper.settings.no_honeypot"),
+        inline: true,
+      },
     );
 }
 

@@ -6,6 +6,7 @@ import {
   type StoredEvidence,
   canConfirm,
   crossGuildWeight,
+  findCohort,
   guildsOf,
   profileSignals,
   scoreOf,
@@ -15,6 +16,7 @@ import {
   normalizeAntiScraperSettings,
   normalizeScraperConfig,
   scraperLevel,
+  usernameShape,
 } from "../src/types/helpers/AntiScraperSchema";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -150,4 +152,55 @@ test("supporting signals add up to 30 at most", () => {
     evidence({ kind: "onboarding", weight: 10, guildId }),
   ]);
   assert.equal(scoreOf([evidence({ weight: 40 }), ...quiet], now, null), 70);
+});
+
+test("usernames made from one template share a shape, ordinary names do not", () => {
+  assert.equal(usernameShape("bot_1234"), usernameShape("bot_9876"));
+  assert.equal(usernameShape("xk29fj11"), usernameShape("qa83lp20"));
+  assert.notEqual(usernameShape("alice"), usernameShape("bob1987"));
+  assert.notEqual(usernameShape("ab12"), usernameShape("abcdefgh12345678"));
+});
+
+test("three fresh accounts named alike joining together form a batch, two do not", () => {
+  const created = now.getTime() - 2 * DAY;
+  const entry = (id: string, shape = "a0:2", c = created, at = now.getTime()) => ({
+    id,
+    created: c,
+    shape,
+    at,
+  });
+  assert.equal(findCohort([entry("1"), entry("2")], entry("2")), null);
+  const batch = findCohort(
+    [entry("1", "a0:2", created, 1), entry("2", "a0:2", created, 2)],
+    entry("3", "a0:2", created, 3),
+  );
+  assert.deepEqual(
+    batch?.map((item) => item.id),
+    ["1", "2", "3"],
+  );
+  // A different naming scheme, or an account created long before, is not part of it.
+  assert.equal(findCohort([entry("1"), entry("2", "a:1")], entry("3")), null);
+  assert.equal(findCohort([entry("1"), entry("2", "a0:2", created - 30 * DAY)], entry("3")), null);
+  // The same account joining twice counts once.
+  assert.equal(findCohort([entry("1"), entry("1")], entry("1")), null);
+});
+
+test("trap settings survive normalization only when complete", () => {
+  const full = normalizeAntiScraperSettings({
+    honeypot: { channel_id: "1", message_id: "2", beacon: "t", created_at: "x" },
+  });
+  assert.deepEqual(full.honeypot, {
+    channel_id: "1",
+    message_id: "2",
+    beacon: "t",
+    created_at: "x",
+  });
+  assert.equal(normalizeAntiScraperSettings({ honeypot: { channel_id: "1" } }).honeypot, null);
+});
+
+test("imports are manual: a list alone never allows confirming", () => {
+  assert.equal(
+    canConfirm([evidence({ kind: "import", automatic: false, weight: 60 })], now),
+    false,
+  );
 });

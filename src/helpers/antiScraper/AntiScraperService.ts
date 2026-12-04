@@ -6,9 +6,13 @@ import {
   SCRAPER_WEIGHTS,
   type ScraperConfig,
   type ScraperEvidenceKind,
+  usernameShape,
 } from "../../types/helpers/AntiScraperSchema";
 import {
   type AccountSnapshot,
+  COHORT,
+  type CohortEntry,
+  findCohort,
   type SignalDraft,
   crossGuildWeight,
   draftScore,
@@ -30,6 +34,7 @@ const keys = {
   joins: (userId: string) => `scraper:joins:${userId}`,
   burst: (userId: string) => `scraper:burst:${userId}`,
   burstGuilds: (userId: string) => `scraper:burst:${userId}:guilds`,
+  cohort: (guildId: string) => `scraper:cohort:${guildId}`,
   seen: (guildId: string, userId: string, kind: "message" | "voice") =>
     `scraper:seen:${guildId}:${userId}:${kind === "message" ? "m" : "v"}`,
 };
@@ -252,6 +257,58 @@ async function trackJoin(
   return { guilds: ((union?.[1] as string[] | undefined) ?? inWindow).sort(), burstId };
 }
 
+/** Remember a join for the batch check; the batch it completes, if any. */
+async function trackCohort(
+  guildId: string,
+  snapshot: AccountSnapshot,
+): Promise<{ id: string; members: CohortEntry[] } | null> {
+  const redis = RedisService.getClient();
+  const now = Date.now();
+  const windowMs = COHORT.windowMinutes * 60_000;
+  const self: CohortEntry = {
+    id: snapshot.id,
+    created: snapshot.createdAt.getTime(),
+    shape: usernameShape(snapshot.username ?? ""),
+    at: now,
+  };
+
+  const results = await redis
+    .multi()
+    .zadd(keys.cohort(guildId), now, JSON.stringify(self))
+    .zremrangebyscore(keys.cohort(guildId), 0, now - windowMs)
+    .zrange(keys.cohort(guildId), 0, -1)
+    .pexpire(keys.cohort(guildId), windowMs)
+    .exec();
+
+  const entries = ((results?.[2]?.[1] as string[] | undefined) ?? []).flatMap((raw) => {
+    try {
+      return [JSON.parse(raw) as CohortEntry];
+    } catch {
+      return [];
+    }
+  });
+
+  const members = findCohort(entries, self);
+  // The first join names the batch, so later joins add to the same group.
+  return members ? { id: String(members[0].at), members } : null;
+}
+
+function cohortSignal(
+  userId: string,
+  guildId: string,
+  cohortId: string,
+  size: number,
+): SignalDraft {
+  return {
+    kind: "cohort",
+    weight: SCRAPER_WEIGHTS.cohort,
+    guildId,
+    automatic: true,
+    data: { cohort: cohortId, size },
+    dedupeKey: `cohort:${userId}:${guildId}`,
+  };
+}
+
 /** Start tracking the activity of a member who just joined: first message, first voice join. */
 async function startActivity(guildId: string, userId: string, joinedAt: Date): Promise<void> {
   await prisma.memberActivity.upsert({
@@ -325,6 +382,7 @@ export async function handleJoin(client: Client, member: GuildMember): Promise<v
   const snapshot = snapshotOf(member.user);
   const signals = profileSignals(snapshot, now);
   let burstGuilds: string[] = [];
+  let cohort: { id: string; members: CohortEntry[] } | null = null;
 
   if (settings.share_to_global) {
     const config = await scraperConfig();
@@ -341,6 +399,11 @@ export async function handleJoin(client: Client, member: GuildMember): Promise<v
       });
     }
     await startActivity(member.guild.id, snapshot.id, now);
+
+    cohort = await trackCohort(member.guild.id, snapshot);
+    if (cohort) {
+      signals.push(cohortSignal(snapshot.id, member.guild.id, cohort.id, cohort.members.length));
+    }
   }
 
   if (snapshot.avatar) {
@@ -369,12 +432,49 @@ export async function handleJoin(client: Client, member: GuildMember): Promise<v
     ? { score: account.score, kinds: countingKinds(account, now), status: account.status }
     : { ...liveView(signals), status: null };
 
+  if (cohort) await storeCohort(client, member, cohort);
+
   const targets = new Set([member.guild.id, ...burstGuilds]);
   for (const guildId of targets) {
     await alertGuild(client, guildId, snapshot.id, view).catch((error) =>
       console.error(`[AntiScraper] Failed to alert ${guildId}:`, error),
     );
   }
+}
+
+/**
+ * A join completed a batch: the other members of the batch get the evidence too (they are on the
+ * server, the bot knows them), the whole batch gets one group, and the moderators hear about those
+ * who cross the threshold. The member who just joined is handled by `handleJoin` itself.
+ */
+async function storeCohort(
+  client: Client,
+  member: GuildMember,
+  cohort: { id: string; members: CohortEntry[] },
+): Promise<void> {
+  const guildId = member.guild.id;
+  const clusterId = `cohort:${guildId}:${cohort.id}`;
+
+  for (const entry of cohort.members) {
+    if (entry.id === member.id) continue;
+    const mate = member.guild.members.cache.get(entry.id);
+    if (!mate) continue;
+    const account = await storeSignals(snapshotOf(mate.user), [
+      cohortSignal(entry.id, guildId, cohort.id, cohort.members.length),
+    ]);
+    if (account) {
+      await alertGuild(client, guildId, entry.id, {
+        score: account.score,
+        status: account.status,
+        kinds: countingKinds(account),
+      }).catch(() => false);
+    }
+  }
+
+  await prisma.scraperAccount.updateMany({
+    where: { userId: { in: cohort.members.map((entry) => entry.id) } },
+    data: { clusterId },
+  });
 }
 
 /** A moderator of a server that shares its data reports an account. */

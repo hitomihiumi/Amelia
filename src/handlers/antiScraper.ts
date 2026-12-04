@@ -1,7 +1,9 @@
 import { Client } from "discord.js";
 import {
   cachedAntiScraperSettings,
+  handleHoneypotTrigger,
   handleJoin,
+  honeypotOf,
   markActivity,
   reloadAntiScraperSettings,
   runAntiScraperPass,
@@ -32,9 +34,35 @@ module.exports = (client: Client) => {
     if (!message.inGuild() || message.author.bot || message.webhookId) return;
     const settings = cachedAntiScraperSettings(message.guildId);
     if (!settings) return;
+
+    // Nobody can write in the trap; whoever still does (a permission override, a self-bot that
+    // ignores the channel rules) has touched it.
+    if (settings.honeypot?.channel_id === message.channelId && message.member) {
+      const member = message.member;
+      message.delete().catch(() => null);
+      handleHoneypotTrigger(client, member, "message").catch(report("Trap message"));
+      return;
+    }
+
     markActivity(message.guildId, message.author.id, "message", settings).catch(
       report("Message activity"),
     );
+  });
+
+  client.on("messageReactionAdd", async (reaction, user) => {
+    const guild = reaction.message.guild;
+    if (!guild || user.bot) return;
+    const honeypot = honeypotOf(guild.id);
+    if (!honeypot || reaction.message.id !== honeypot.message_id) return;
+
+    try {
+      // Keep the bait clean, so it never shows how many took it.
+      await reaction.users.remove(user.id).catch(() => null);
+      const member = guild.members.cache.get(user.id) ?? (await guild.members.fetch(user.id));
+      await handleHoneypotTrigger(client, member, "reaction");
+    } catch (error) {
+      report("Trap reaction")(error);
+    }
   });
 
   client.on("voiceStateUpdate", (oldState, newState) => {

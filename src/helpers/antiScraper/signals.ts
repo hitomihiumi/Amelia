@@ -140,3 +140,32 @@ export function draftScore(signals: SignalDraft[], now = new Date()): number {
 export function worthStoring(signals: SignalDraft[]): boolean {
   return signals.some((signal) => !isSupporting(signal.kind));
 }
+
+/** A recent join kept for the batch check. */
+export interface CohortEntry {
+  id: string;
+  /** Account creation, ms. */
+  created: number;
+  /** `usernameShape` of the username. */
+  shape: string;
+  /** Join time, ms. */
+  at: number;
+}
+
+/**
+ * Accounts made in a batch: at least `minSize` joins of one server inside `windowMinutes`, with
+ * usernames of the same shape and created within `createdSpreadDays` of each other.
+ */
+export const COHORT = { windowMinutes: 10, minSize: 3, createdSpreadDays: 3 };
+
+/** The joins that form a batch with `self` (`self` included), or `null`. */
+export function findCohort(entries: CohortEntry[], self: CohortEntry): CohortEntry[] | null {
+  const spread = COHORT.createdSpreadDays * DAY_MS;
+  const latest = new Map<string, CohortEntry>();
+  for (const entry of [...entries, self]) latest.set(entry.id, entry);
+
+  const mates = [...latest.values()].filter(
+    (entry) => entry.shape === self.shape && Math.abs(entry.created - self.created) <= spread,
+  );
+  return mates.length >= COHORT.minSize ? mates.sort((a, b) => a.at - b.at) : null;
+}

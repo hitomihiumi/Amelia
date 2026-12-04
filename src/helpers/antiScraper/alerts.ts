@@ -31,10 +31,18 @@ export async function alertGuild(
   guildId: string,
   userId: string,
   view: AlertView,
+  options: {
+    /** Alert whatever the threshold (a trap was touched). */
+    force?: boolean;
+    /** Dedupe key part instead of the level, so a trap alert is not swallowed by a level alert. */
+    tag?: string;
+  } = {},
 ): Promise<boolean> {
   const settings = await antiScraperSettings(guildId);
   if (!settings || settings.mode !== "alert") return false;
-  if (view.status !== "confirmed" && view.score < settings.alert_threshold) return false;
+  if (!options.force && view.status !== "confirmed" && view.score < settings.alert_threshold) {
+    return false;
+  }
 
   const guild = client.guilds.cache.get(guildId);
   if (!guild) return false;
@@ -45,7 +53,7 @@ export async function alertGuild(
 
   const level = scraperLevel(view.status, view.score);
   const fresh = await RedisService.getClient().set(
-    `scraper:alerted:${guildId}:${userId}:${level}`,
+    `scraper:alerted:${guildId}:${userId}:${options.tag ?? level}`,
     "1",
     "EX",
     ALERT_DEDUPE_SECONDS,

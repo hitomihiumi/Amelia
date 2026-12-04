@@ -586,6 +586,7 @@ model ScraperAccount {
   reviewNote       String?
   clearedAt        DateTime? // Last time an administrator cleared it: evidence from before no longer counts
   notifiedStatus   String? // Last status the owner was told about in a direct message
+  clusterId        String? // Group of accounts that look made together: "avatar:<hash>" or "cohort:<guild>:<time>"
   updatedAt        DateTime  @updatedAt
 
   evidence ScraperEvidence[]
@@ -594,6 +595,7 @@ model ScraperAccount {
   @@index([status, score])
   @@index([avatarHash])
   @@index([lastSeenAt])
+  @@index([clusterId])
 }
 
 // One observation about an account. Never holds message content.
@@ -654,4 +656,43 @@ model MemberActivity {
   @@id([guildId, userId])
   @@index([userId])
   @@index([joinedAt])
+}
+
+// A public list of self-bots imported by a site administrator. Its evidence can be rolled back.
+model ScraperImport {
+  id        String   @id @default(cuid())
+  source    String // Where the list comes from, as the administrator named it
+  sourceKey String // Normalized source: an account is counted once per source
+  note      String?
+  weight    Int
+  count     Int      @default(0) // Accounts added by this import
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@index([sourceKey])
+}
+
+// Link hidden in the bait of a trap channel. Someone opening it outside Discord means the channel was copied.
+model ScraperBeacon {
+  id        String   @id // Random token, the path of the link
+  guildId   String
+  channelId String
+  createdAt DateTime @default(now())
+
+  hits ScraperBeaconHit[]
+
+  @@index([guildId])
+}
+
+model ScraperBeaconHit {
+  id        String   @id @default(cuid())
+  beaconId  String
+  userAgent String? // Shortened
+  ipHash    String // Salted hash, never the address
+  referer   String? // Host only
+  createdAt DateTime @default(now())
+
+  beacon ScraperBeacon @relation(fields: [beaconId], references: [id], onDelete: Cascade)
+
+  @@index([beaconId, createdAt])
 }

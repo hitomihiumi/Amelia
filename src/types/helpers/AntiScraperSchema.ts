@@ -29,6 +29,29 @@ export interface AntiScraperSettings {
   inactive_after_days: number;
   /** ISO time the protection was switched on: only members who joined later have activity data. */
   enabled_at: string | null;
+  /** Channel-trap made by `/antiscraper honeypot`, `null` when there is none. */
+  honeypot: HoneypotSettings | null;
+}
+
+/** The trap: a bait message nobody should touch, and the beacon link inside it. */
+export interface HoneypotSettings {
+  channel_id: string;
+  message_id: string;
+  /** Token of the beacon link (`/c/{token}` on the website), `null` without a website address. */
+  beacon: string | null;
+  created_at: string;
+}
+
+function normalizeHoneypot(raw: unknown): HoneypotSettings | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Partial<HoneypotSettings>;
+  if (typeof value.channel_id !== "string" || typeof value.message_id !== "string") return null;
+  return {
+    channel_id: value.channel_id,
+    message_id: value.message_id,
+    beacon: typeof value.beacon === "string" ? value.beacon : null,
+    created_at: typeof value.created_at === "string" ? value.created_at : new Date(0).toISOString(),
+  };
 }
 
 export const DEFAULT_ANTI_SCRAPER_SETTINGS: AntiScraperSettings = {
@@ -39,6 +62,7 @@ export const DEFAULT_ANTI_SCRAPER_SETTINGS: AntiScraperSettings = {
   share_to_global: false,
   inactive_after_days: 7,
   enabled_at: null,
+  honeypot: null,
 };
 
 export const ALERT_THRESHOLD_LIMITS = { min: 40, max: 200 };
@@ -74,6 +98,7 @@ export function normalizeAntiScraperSettings(raw: unknown): AntiScraperSettings 
       defaults.inactive_after_days,
     ),
     enabled_at: typeof value.enabled_at === "string" ? value.enabled_at : null,
+    honeypot: normalizeHoneypot(value.honeypot),
   };
 }
 
@@ -110,6 +135,12 @@ export type ScraperEvidenceKind =
   | "shared_avatar"
   /** A moderator of a server that shares its data reported the account. */
   | "report"
+  /** Reacted to, or pressed the button of, the bait in a trap channel. */
+  | "honeypot"
+  /** Joined a server within minutes of other fresh accounts named the same way. */
+  | "cohort"
+  /** Listed in a public list of self-bots a site administrator imported. */
+  | "import"
   /** Never wrote nor entered voice since it joined. */
   | "inactive"
   /** Never started the onboarding of a server that has one. */
@@ -125,6 +156,9 @@ export const SCRAPER_EVIDENCE_KINDS: ScraperEvidenceKind[] = [
   "quarantined",
   "shared_avatar",
   "report",
+  "honeypot",
+  "cohort",
+  "import",
   "inactive",
   "onboarding",
   "young_account",
@@ -140,6 +174,11 @@ export const SCRAPER_WEIGHTS = {
   shared_avatar: 30,
   /** Per reporting server. */
   report: 15,
+  /** Per server whose trap the account touched. */
+  honeypot: 60,
+  cohort: 20,
+  /** Default of an import; the administrator picks it per list. */
+  import: 40,
   inactive: 10,
   onboarding: 10,
   young_account_week: 10,
@@ -165,7 +204,7 @@ export const SUPPORTING_KINDS: ScraperEvidenceKind[] = [
 export const SUPPORTING_SCORE_CAP = 30;
 
 /** Written by people, not by the bot. Confirming an account needs at least one other kind. */
-export const MANUAL_KINDS: ScraperEvidenceKind[] = ["report"];
+export const MANUAL_KINDS: ScraperEvidenceKind[] = ["report", "import"];
 
 /** Days a piece of evidence keeps counting; `null` while the account is stored. */
 export const SCRAPER_EVIDENCE_TTL_DAYS: Record<ScraperEvidenceKind, number | null> = {
@@ -174,6 +213,9 @@ export const SCRAPER_EVIDENCE_TTL_DAYS: Record<ScraperEvidenceKind, number | nul
   quarantined: 180,
   shared_avatar: 90,
   report: 90,
+  honeypot: 180,
+  cohort: 90,
+  import: 180,
   inactive: 60,
   onboarding: 60,
   young_account: 30,
@@ -258,4 +300,22 @@ export function canConfirm(evidence: StoredEvidence[], now: Date): boolean {
   return evidence.some(
     (item) => item.automatic && !isSupporting(item.kind) && evidenceCounts(item, now, null),
   );
+}
+
+/** Weights an administrator can give an imported list. */
+export const IMPORT_WEIGHTS = [20, 40, 60] as const;
+
+/**
+ * Shape of a username for spotting accounts made in a batch: letters become `a`, digits `0`,
+ * anything else `_`, runs collapsed, plus the length rounded to 4. `bot_1234` and `bot_9876` share
+ * a shape, `alice` and `bob1987` do not.
+ */
+export function usernameShape(username: string): string {
+  const classes = username
+    .toLowerCase()
+    .replace(/[a-z]/g, "a")
+    .replace(/[0-9]/g, "0")
+    .replace(/[^a0]/g, "_")
+    .replace(/(.)\1+/g, "$1");
+  return `${classes}:${Math.round(username.length / 4)}`;
 }

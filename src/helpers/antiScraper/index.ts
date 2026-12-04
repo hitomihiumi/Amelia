@@ -5,3 +5,4 @@ export * from "./AntiScraperService";
 export * from "./scheduler";
 export * from "./embeds";
 export * from "./notifications";
+export * from "./honeypot";

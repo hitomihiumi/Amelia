@@ -2574,6 +2574,9 @@ export const en: TranslationSchema = {
       onboarding: "Never started the server onboarding",
       young_account: "Recently created account",
       default_avatar: "Default avatar",
+      honeypot: "Touched the bait in a trap channel",
+      cohort: "Joined together with a batch of similar new accounts",
+      import: "Listed in a public list of self-bots",
     },
     modes: {
       shadow: "Shadow (record only)",
@@ -2629,6 +2632,8 @@ export const en: TranslationSchema = {
       no_permission: "You need the Manage Server permission",
       channel_invalid: "The bot cannot send embeds to this channel",
       updated: "✅ Settings saved",
+      honeypot: "Trap",
+      no_honeypot: "none — /antiscraper honeypot",
     },
     standing: {
       title: "🛡️ Account standing",
@@ -2661,6 +2666,24 @@ export const en: TranslationSchema = {
       },
       response: "Administrator's answer",
       details: "Details",
+    },
+    honeypot: {
+      channel_name: "giveaway-archive",
+      topic: "⚠️ Trap channel for bots. People have nothing to do here: do not react and do not press buttons, or the account gets reviewed.",
+      bait_title: "🎉 Discord Nitro giveaway",
+      bait_text: "React with {0} or press the button below to enter. Winners in 24 hours.",
+      bait_rules: "Giveaway rules: {0}",
+      bait_footer: "⚠️ This is a trap for bots. People should not enter: the account gets reviewed.",
+      button: "Enter",
+      reply: "This is a trap channel for bots, there is no giveaway. The moderators will be told. If you are a person and pressed it by mistake, tell them, and check the Account standing page on the website.",
+      created: "🪤 Trap created: {0}. Do not touch the bait yourself: the bot skips moderators and sends everyone else to review.",
+      removed: "🪤 Trap removed",
+      none: "There is no trap on this server",
+      errors: {
+        disabled: "Turn the anti-scraper on first: `/antiscraper settings enabled:true`",
+        permissions: "The bot needs: Manage Channels, Manage Roles, Manage Messages, Add Reactions and Embed Links",
+        exists: "There already is a trap. Remove it first to make a new one",
+      },
     },
   },
 
