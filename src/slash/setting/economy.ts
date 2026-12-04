@@ -693,9 +693,11 @@ module.exports = {
               settings.income.slots.min_bet = minBet;
               settings.income.slots.max_bet = maxBet;
               settings.income.slots.cooldown = cooldown;
-              await guild.set("economy.income.slots.min_bet", minBet);
-              await guild.set("economy.income.slots.max_bet", maxBet);
-              await guild.set("economy.income.slots.cooldown", cooldown);
+              await guild.setMany([
+                ["economy.income.slots.min_bet", minBet],
+                ["economy.income.slots.max_bet", maxBet],
+                ["economy.income.slots.cooldown", cooldown],
+              ]);
 
               const components = buildComponents(
                 client,
@@ -2129,9 +2131,11 @@ const mostUsedQueries = {
     return await guild.set(`economy.income.${type}.enabled`, enabled);
   },
   setWorkSettings: async (guild: Guild, cooldown: number, min: number, max: number) => {
-    await guild.set("economy.income.work.cooldown", cooldown);
-    await guild.set("economy.income.work.min", min);
-    await guild.set("economy.income.work.max", max);
+    await guild.setMany([
+      ["economy.income.work.cooldown", cooldown],
+      ["economy.income.work.min", min],
+      ["economy.income.work.max", max],
+    ]);
     return;
   },
   setIncomeAmount: async (

@@ -104,133 +104,166 @@ export class DBGuild {
   }
 
   /**
+   * Read only the columns a path needs. One SELECT, no upsert: the row is created
+   * lazily (`ensureGuild`) only when it does not exist yet.
+   */
+  private async readColumns(fields: string[]): Promise<Record<string, any> | null> {
+    if (fields.length === 0) return {};
+    const select = Object.fromEntries(fields.map((field) => [field, true]));
+    const where = { id: this.guild.id };
+
+    const row = (await prisma.guild.findUnique({ where, select })) as Record<string, any> | null;
+    if (row) return row;
+
+    // First visit of a guild the bot has not stored yet: create it with defaults, then read.
+    await this.ensureGuild();
+    return (await prisma.guild.findUnique({ where, select })) as Record<string, any> | null;
+  }
+
+  /** Every column a (possibly nested) parent path resolves to. */
+  private collectFields(parentPath: string, children: string[], out: Set<string>): void {
+    for (const childKey of children) {
+      const childPath = `${parentPath}.${childKey}`;
+      const childInfo = GuildPathMap[childPath];
+      if (!childInfo) continue;
+
+      if (childInfo.children && childInfo.children.length > 0) {
+        this.collectFields(childPath, childInfo.children, out);
+      } else if (childInfo.field) {
+        out.add(childInfo.field);
+      }
+    }
+  }
+
+  /** For a path: the columns it needs and how to pull its value out of a row holding them. */
+  private planRead(path: string): {
+    fields: string[];
+    pick: (data: Record<string, any>) => any;
+  } {
+    const pathInfo = GuildPathMap[path];
+
+    if (pathInfo && pathInfo.children) {
+      // Parent path: only the child columns, not the whole (very wide) row.
+      const fields = new Set<string>();
+      this.collectFields(path, pathInfo.children, fields);
+      return {
+        fields: [...fields],
+        pick: (data) => this.collectChildValues(path, pathInfo.children!, data),
+      };
+    }
+
+    // Leaf path, or a dynamic path inside a JSON column.
+    const { field, remainingKeys } = this.resolveWritePath(path);
+    return {
+      fields: [field],
+      pick: (data) =>
+        remainingKeys.length > 0 ? this.extractValue(data[field], remainingKeys) : data[field],
+    };
+  }
+
+  /**
    * Get value by path with type inference
    * Supports parent paths (e.g., "utils.join_to_create" returns all JTC fields)
    */
   public async get<T extends GuildPath>(path: T): Promise<PathValue<T>> {
-    await this.ensureGuild();
-
-    const data = await prisma.guild.findUnique({
-      where: { id: this.guild.id },
-    });
-
+    const { fields, pick } = this.planRead(path);
+    const data = await this.readColumns(fields);
     if (!data) return null as any;
+    return pick(data) as PathValue<T>;
+  }
 
-    // Check if this is a parent path (has children)
-    const pathInfo = GuildPathMap[path];
+  /**
+   * Get several paths with ONE query. Code that needs a handful of settings for one event
+   * uses this instead of awaiting `get` per path. Values come back in the order of `paths`.
+   */
+  public async getMany(paths: string[]): Promise<any[]> {
+    const plans = paths.map((path) => this.planRead(path));
+    const fields = [...new Set(plans.flatMap((plan) => plan.fields))];
+    const data = await this.readColumns(fields);
+    if (!data) return paths.map(() => null);
+    return plans.map((plan) => plan.pick(data));
+  }
 
-    if (pathInfo && pathInfo.children) {
-      // This is a parent path, recursively collect all child values
-      const result = this.collectChildValues(path, pathInfo.children, data);
-      return result as PathValue<T>;
-    }
+  /**
+   * Write columns in ONE statement. `upsert` covers the first save of a guild the bot has not
+   * stored yet, so there is no separate "make sure the row exists" round trip.
+   */
+  private async writeColumns(data: Record<string, any>): Promise<void> {
+    if (Object.keys(data).length === 0) return;
+    await prisma.guild.upsert({
+      where: { id: this.guild.id },
+      update: data,
+      create: { id: this.guild.id, ...data },
+    });
+    this.data = null;
+  }
 
-    // This is a leaf path or dynamic path
+  /** Resolve a path to its column and the keys left inside that (JSON) column. */
+  private resolveWritePath(path: string): { field: string; remainingKeys: string[] } {
+    const directField = GuildFieldMap[path];
+    if (directField) return { field: directField, remainingKeys: [] };
+
     const keys = path.split(".");
+    for (let i = keys.length - 1; i > 0; i--) {
+      const parentField = GuildFieldMap[keys.slice(0, i).join(".")];
+      if (parentField) return { field: parentField, remainingKeys: keys.slice(i) };
+    }
 
-    // Try to get mapped field
-    let field: string;
-    let remainingKeys: string[] = [];
+    throw new Error(
+      `Unknown guild path: ${path}. Please regenerate mappings with 'npm run generate:schema'`,
+    );
+  }
 
-    try {
-      field = this.mapPathToField(path);
-    } catch (error) {
-      // Path not found, might be dynamic path in JSON field
-      // Try to find the closest parent path
-      for (let i = keys.length - 1; i > 0; i--) {
-        const parentPath = keys.slice(0, i).join(".");
-        try {
-          field = this.mapPathToField(parentPath);
-          remainingKeys = keys.slice(i);
-          break;
-        } catch {
-          // Try next parent
+  /**
+   * Turn path/value pairs into one column update. Several paths that land in the same JSON
+   * column are merged, and a column is read only when a nested key is written.
+   */
+  private async buildUpdate(entries: Array<[string, any]>): Promise<Record<string, any>> {
+    const updateData: Record<string, any> = {};
+    const nested: Array<{ field: string; keys: string[]; value: any }> = [];
+
+    for (const [path, value] of entries) {
+      const pathInfo = GuildPathMap[path];
+      if (pathInfo && pathInfo.children && pathInfo.children.length > 0) {
+        // Parent path: every child column goes into the same update.
+        if (value && typeof value === "object") {
+          this.collectFieldUpdates(path, pathInfo.children, value, updateData);
         }
+        continue;
       }
 
-      if (!field!) {
-        throw error;
+      const { field, remainingKeys } = this.resolveWritePath(path);
+      if (remainingKeys.length === 0) updateData[field] = value;
+      else nested.push({ field, keys: remainingKeys, value });
+    }
+
+    if (nested.length > 0) {
+      const fields = [...new Set(nested.map((item) => item.field))].filter(
+        (field) => !(field in updateData),
+      );
+      const current = fields.length > 0 ? ((await this.readColumns(fields)) ?? {}) : {};
+      for (const { field, keys, value } of nested) {
+        const base = field in updateData ? updateData[field] : current[field];
+        updateData[field] = this.setNestedValue(base || {}, keys, value);
       }
     }
 
-    const fieldValue = data[field as keyof typeof data];
-
-    // If we have remaining keys, extract nested value from JSON field
-    if (remainingKeys.length > 0) {
-      return this.extractValue(fieldValue, remainingKeys) as PathValue<T>;
-    }
-
-    return fieldValue as PathValue<T>;
+    return updateData;
   }
 
   /**
    * Set value by path with type safety
    */
   public async set<T extends GuildPath>(path: T, value: PathValue<T>): Promise<void> {
-    await this.ensureGuild();
+    await this.writeColumns(await this.buildUpdate([[path, value]]));
+  }
 
-    // Check if this is a parent path (has children)
-    const pathInfo = GuildPathMap[path];
-
-    if (pathInfo && pathInfo.children && pathInfo.children.length > 0) {
-      // This is a parent path, set all child values recursively
-      await this.setChildValues(path, pathInfo.children, value);
-      this.data = null;
-      return;
-    }
-
-    const keys = path.split(".");
-    let field: string | undefined;
-    let remainingKeys: string[] = [];
-
-    // First check if this path has a direct field mapping
-    const directField = GuildFieldMap[path];
-    if (directField) {
-      field = directField;
-    } else {
-      // Path not found, might be dynamic path in JSON field
-      // Try to find the closest parent path with a field
-      for (let i = keys.length - 1; i > 0; i--) {
-        const parentPath = keys.slice(0, i).join(".");
-        const parentField = GuildFieldMap[parentPath];
-        if (parentField) {
-          field = parentField;
-          remainingKeys = keys.slice(i);
-          break;
-        }
-      }
-
-      if (!field) {
-        throw new Error(
-          `Unknown guild path: ${path}. Please regenerate mappings with 'npm run generate:schema'`,
-        );
-      }
-    }
-
-    // For JSON fields with nested paths, we need to update the whole field
-    if (remainingKeys.length > 0) {
-      // Get current data
-      const currentData = await prisma.guild.findUnique({
-        where: { id: this.guild.id },
-      });
-
-      const currentValue = (currentData?.[field as keyof typeof currentData] || {}) as any;
-      const updatedValue = this.setNestedValue(currentValue, remainingKeys, value);
-
-      await prisma.guild.update({
-        where: { id: this.guild.id },
-        data: { [field]: updatedValue },
-      });
-    } else {
-      // Direct field update
-      await prisma.guild.update({
-        where: { id: this.guild.id },
-        data: { [field]: value },
-      });
-    }
-
-    // Invalidate cache
-    this.data = null;
+  /**
+   * Set several paths with a single statement. Several changes of one event or one settings
+   * form use this instead of awaiting one `set` after another.
+   */
+  public async setMany(entries: Array<[string, any]>): Promise<void> {
+    await this.writeColumns(await this.buildUpdate(entries));
   }
 
   /**
@@ -256,20 +289,15 @@ export class DBGuild {
    * Used for counters that must never collide (e.g. moderation case numbers).
    */
   public async increment(path: string, by = 1): Promise<number> {
-    const field = GuildFieldMap[path];
-    if (!field) {
-      throw new Error(
-        `Unknown guild path: ${path}. Please regenerate mappings with 'npm run generate:schema'`,
-      );
-    }
+    const field = this.mapPathToField(path);
 
-    await this.ensureGuild();
-
-    const row = await prisma.guild.update({
-      where: { id: this.guild.id },
-      data: { [field]: { increment: by } } as any,
-      select: { [field]: true } as any,
-    });
+    const row = await this.updateExisting(() =>
+      prisma.guild.update({
+        where: { id: this.guild.id },
+        data: { [field]: { increment: by } } as any,
+        select: { [field]: true } as any,
+      }),
+    );
 
     this.data = null;
     return (row as any)[field] as number;
@@ -282,14 +310,34 @@ export class DBGuild {
     const field = GuildFieldMap[path];
     if (!field) return false;
 
-    await this.ensureGuild();
-    await prisma.guild.update({
-      where: { id: this.guild.id },
-      data: { [field]: { increment: value } } as any,
-    });
+    await this.updateExisting(() =>
+      prisma.guild.update({
+        where: { id: this.guild.id },
+        data: { [field]: { increment: value } } as any,
+      }),
+    );
 
     this.data = null;
     return true;
+  }
+
+  /**
+   * Run an UPDATE of the guild row. It almost always exists, so there is no round trip to make
+   * sure of it first; only when Prisma reports that there is no such row (P2025) it is created
+   * and the update runs again.
+   */
+  private async updateExisting<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error: any) {
+      if (error?.code !== "P2025") throw error;
+      await prisma.guild.upsert({
+        where: { id: this.guild.id },
+        update: {},
+        create: { id: this.guild.id },
+      });
+      return await run();
+    }
   }
 
   /**
@@ -377,26 +425,6 @@ export class DBGuild {
     }
 
     return result;
-  }
-
-  /**
-   * Recursively set child values for a parent path
-   */
-  private async setChildValues(parentPath: string, children: string[], value: any): Promise<void> {
-    if (!value || typeof value !== "object") return;
-
-    const updateData: Record<string, any> = {};
-
-    // Collect all field updates
-    this.collectFieldUpdates(parentPath, children, value, updateData);
-
-    // Perform single update with all fields
-    if (Object.keys(updateData).length > 0) {
-      await prisma.guild.update({
-        where: { id: this.guild.id },
-        data: updateData,
-      });
-    }
   }
 
   /**

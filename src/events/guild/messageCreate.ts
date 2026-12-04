@@ -22,17 +22,19 @@ module.exports = async (client: Client, message: Message) => {
 
   const guild = new Guild(client, message.guild);
 
-  const lang = await guild.get("settings.language");
+  // One query for everything every message needs, instead of one per setting.
+  const [lang, prefix, levelS] = (await guild.getMany([
+    "settings.language",
+    "settings.prefix",
+    "utils.levels",
+  ])) as [string, string, Levels];
 
-  const prefix = await guild.get("settings.prefix");
   const prefixRegex = new RegExp(`^(<@!?${client.user.id}>|${escapeRegex(prefix)})\\s*`);
   if (!prefixRegex.test(message.content)) {
     // Runs next to the level system, so a slow answer never holds back the XP.
     handleAiMessage(client, message, guild).catch((error) =>
       console.error("[AI] Message handler failed:".red, error),
     );
-
-    const levelS = (await guild.get("utils.levels")) as Levels;
 
     if (levelS.enabled && !userLevelIgnoreCheck(message.member, levelS, message.channelId)) {
       const member = guild.getUser(message.author.id);
