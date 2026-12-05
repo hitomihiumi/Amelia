@@ -13,6 +13,7 @@ import { AuditSettings } from "./AuditSchema";
 import { AiSettings, PremiumSettings } from "./AiSchema";
 import type { LayoutCustom } from "./Layout";
 import type { BannerSettings } from "./Banner";
+import type { AntiScraperSettings } from "./AntiScraperSchema";
 
 export interface GuildSchema {
   id: string;
@@ -139,6 +140,8 @@ export interface GuildSchema {
       appeal: ModerationForm;
     };
     auto_moderation: AutoModerationSettings;
+    /** Self-bot detection, see `docs/ANTI_SCRAPER.md`. */
+    anti_scraper: AntiScraperSettings;
   };
   audit: AuditSettings;
   ai: AiSettings;

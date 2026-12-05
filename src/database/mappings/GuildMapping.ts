@@ -293,6 +293,9 @@ export const GuildPathMap: PathMap = {
   "moderation.auto_moderation.rules": {
     field: "autoModRules",
   },
+  "moderation.anti_scraper": {
+    field: "antiScraper",
+  },
   "audit.enabled": {
     field: "auditEnabled",
   },
@@ -459,6 +462,7 @@ export const GuildPathMap: PathMap = {
   moderation: {
     field: "",
     children: [
+      "anti_scraper",
       "auto_moderation",
       "dm_notify",
       "forms",
@@ -643,6 +647,7 @@ export const GuildFieldMap: Record<string, string> = {
   "moderation.auto_moderation.mention_spam": "autoModMentionSpam",
   "moderation.auto_moderation.spam": "autoModSpam",
   "moderation.auto_moderation.rules": "autoModRules",
+  "moderation.anti_scraper": "antiScraper",
   "audit.enabled": "auditEnabled",
   "audit.channel": "auditChannel",
   "audit.ignore_channels": "auditIgnoreChannels",

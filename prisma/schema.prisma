@@ -144,6 +144,9 @@ model Guild {
   // Ids of the Discord AutoMod rules created for the server, by kind
   autoModRules Json @default("{}")
 
+  // Anti-scraper: spots self-bot accounts that join to scrape the server (see docs/ANTI_SCRAPER.md)
+  antiScraper Json @default("{\"enabled\":false,\"mode\":\"shadow\",\"alert_channel\":null,\"alert_threshold\":80,\"share_to_global\":false,\"inactive_after_days\":7,\"enabled_at\":null}")
+
   // Audit log
   auditEnabled        Boolean  @default(false)
   auditChannel        String?
@@ -495,6 +498,9 @@ model GlobalConfig {
   maintenance        Boolean @default(false)
   maintenanceMessage String?
   serviceOverrides   Json    @default("{}") // { gateway: { status, note }, ... }
+
+  // Anti-scraper detection tuning, shared by every server: { window_minutes, min_guilds }
+  scraperConfig Json @default("{}")
 }
 
 // Backup model for server backups
@@ -561,4 +567,132 @@ model CommandStat {
 
   @@unique([guildId, day, name])
   @@index([day])
+}
+
+// Anti-scraper (docs/ANTI_SCRAPER.md). One row per Discord account the bot has evidence about.
+// Global, not per server: the same self-bot is looked up wherever it joins.
+model ScraperAccount {
+  userId           String    @id // Discord user id
+  status           String    @default("suspected") // suspected | confirmed | cleared
+  score            Int       @default(0) // Sum of the evidence that still counts, recomputed by the bot
+  username         String? // Last seen username, a snapshot for the admin panel
+  avatarHash       String? // Compared with confirmed accounts: farms reuse avatars
+  accountCreatedAt DateTime // From the snowflake
+  guildsSeen       Int       @default(0) // Servers the evidence comes from
+  firstSeenAt      DateTime  @default(now())
+  lastSeenAt       DateTime  @default(now())
+  reviewedBy       String? // Site administrator who confirmed or cleared the account
+  reviewedAt       DateTime?
+  reviewNote       String?
+  clearedAt        DateTime? // Last time an administrator cleared it: evidence from before no longer counts
+  notifiedStatus   String? // Last status the owner was told about in a direct message
+  clusterId        String? // Group of accounts that look made together: "avatar:<hash>" or "cohort:<guild>:<time>"
+  updatedAt        DateTime  @updatedAt
+
+  evidence ScraperEvidence[]
+  appeals  ScraperAppeal[]
+
+  @@index([status, score])
+  @@index([avatarHash])
+  @@index([lastSeenAt])
+  @@index([clusterId])
+}
+
+// One observation about an account. Never holds message content.
+model ScraperEvidence {
+  id         String    @id @default(cuid())
+  userId     String
+  guildId    String? // Server it was seen on, null for account-wide signals (flags, avatar)
+  kind       String // cross_guild_join | spammer_flag | shared_avatar | report | inactive | young_account | default_avatar
+  weight     Int
+  automatic  Boolean   @default(true) // false for reports: confirming needs at least one automatic signal
+  data       Json      @default("{}")
+  reporterId String? // Moderator who filed a report
+  dedupeKey  String    @unique // Keeps the same observation from being counted twice
+  disputed   Boolean   @default(false) // Set when an appeal disputes it
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime? // Stops counting after this moment, null = while the account is stored
+
+  account ScraperAccount @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId, kind])
+  @@index([guildId])
+  @@index([expiresAt])
+}
+
+// Appeal written by the owner of a flagged account on the website.
+model ScraperAppeal {
+  id            String    @id @default(cuid())
+  userId        String
+  text          String
+  evidenceIds   String[]  @default([]) // Evidence the author disputes
+  status        String    @default("pending") // pending | approved | rejected
+  response      String?
+  handledBy     String?
+  handledAt     DateTime?
+  cooldownUntil DateTime? // No new appeal before this moment after a rejection
+  notifiedAt    DateTime? // When the bot told the author about the decision
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  account ScraperAccount @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status])
+}
+
+// When a member who joined while the anti-scraper was on first wrote or entered voice.
+// Members who were there before have no row: the bot cannot know what they did.
+model MemberActivity {
+  guildId        String
+  userId         String
+  joinedAt       DateTime  @default(now())
+  firstMessageAt DateTime?
+  firstVoiceAt   DateTime?
+  inactiveAt     DateTime? // Set by the scheduler when the member never wrote nor talked
+  noOnboardingAt DateTime? // Set by the scheduler when the server has onboarding and it was never started
+  checkedAt      DateTime? // The scheduler looked at the row; it is not looked at again
+
+  @@id([guildId, userId])
+  @@index([userId])
+  @@index([joinedAt])
+}
+
+// A public list of self-bots imported by a site administrator. Its evidence can be rolled back.
+model ScraperImport {
+  id        String   @id @default(cuid())
+  source    String // Where the list comes from, as the administrator named it
+  sourceKey String // Normalized source: an account is counted once per source
+  note      String?
+  weight    Int
+  count     Int      @default(0) // Accounts added by this import
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@index([sourceKey])
+}
+
+// Link hidden in the bait of a trap channel. Someone opening it outside Discord means the channel was copied.
+model ScraperBeacon {
+  id        String   @id // Random token, the path of the link
+  guildId   String
+  channelId String
+  createdAt DateTime @default(now())
+
+  hits ScraperBeaconHit[]
+
+  @@index([guildId])
+}
+
+model ScraperBeaconHit {
+  id        String   @id @default(cuid())
+  beaconId  String
+  userAgent String? // Shortened
+  ipHash    String // Salted hash, never the address
+  referer   String? // Host only
+  createdAt DateTime @default(now())
+
+  beacon ScraperBeacon @relation(fields: [beaconId], references: [id], onDelete: Cascade)
+
+  @@index([beaconId, createdAt])
 }

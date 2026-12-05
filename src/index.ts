@@ -142,6 +142,7 @@ client.holder = {
     "slash",
     "joinToCreate",
     "moderationScheduler",
+    "antiScraper",
     "statusHeartbeat",
     "guildStats",
     "serverBanner",

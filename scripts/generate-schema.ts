@@ -544,6 +544,12 @@ const guildSchemaMap: Record<string, SchemaField> = {
     prismaType: "Json",
     default: '"{}"',
   },
+  "moderation.anti_scraper": {
+    prismaField: "antiScraper",
+    prismaType: "Json",
+    default:
+      '"{\\"enabled\\":false,\\"mode\\":\\"shadow\\",\\"alert_channel\\":null,\\"alert_threshold\\":80,\\"share_to_global\\":false,\\"inactive_after_days\\":7,\\"enabled_at\\":null}"',
+  },
 
   // Audit log
   "audit.enabled": {
