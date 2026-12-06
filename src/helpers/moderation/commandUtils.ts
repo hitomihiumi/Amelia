@@ -9,6 +9,8 @@ import { Guild } from "../Guild";
 import { ModerationService } from "./ModerationService";
 import { canActOn, isModerator } from "./checks";
 import { t } from "../../i18n/helpers";
+import { SlashCommand } from "../../types/helpers";
+import { type StoredCommandPermission, resolveCommandPermission } from "../commandPermissions";
 
 export interface ModerationContext {
   guild: Guild;
@@ -18,8 +20,34 @@ export interface ModerationContext {
 }
 
 /**
+ * Whether the server's settings for this command let the member use it without being a
+ * moderator: they hold the permission the command requires (/purge: Manage Messages...) or a
+ * role allowed for it. A command with no required permission grants nothing by itself.
+ */
+async function allowedByCommandSettings(
+  client: Client,
+  guild: Guild,
+  interaction: ChatInputCommandInteraction,
+  member: GuildMember,
+): Promise<boolean> {
+  const command = client.holder.cmds.slashCommands.get(interaction.commandName) as
+    | SlashCommand
+    | undefined;
+  if (!command) return false;
+
+  const entries = (await guild.get("permissions.commands")) as
+    | Record<string, StoredCommandPermission>
+    | undefined;
+  const { roles, permission } = resolveCommandPermission(entries, command);
+
+  if (roles.some((role) => role.type === "allow" && member.roles.cache.has(role.id))) return true;
+  return permission !== null && member.permissions.has(permission);
+}
+
+/**
  * Shared entry point for every moderation command (`/warn`, `/ban`...): resolves the guild context and
- * makes sure the caller is allowed to moderate. Replies with an error and
+ * makes sure the caller is allowed to moderate: a moderator, or allowed by the command's own
+ * settings. Replies with an error and
  * returns `null` when the command must not continue.
  */
 export async function prepareModeration(
@@ -31,7 +59,10 @@ export async function prepareModeration(
   const guild = new Guild(client, interaction.guild);
   const lang = await guild.get("settings.language");
 
-  if (!(await isModerator(guild, interaction.member))) {
+  if (
+    !(await isModerator(guild, interaction.member)) &&
+    !(await allowedByCommandSettings(client, guild, interaction, interaction.member))
+  ) {
     await interaction.reply({
       embeds: [client.holder.embed.error(lang, t(client, lang, "moderation.errors.no_permission"))],
       flags: MessageFlagsBitField.Flags.Ephemeral,

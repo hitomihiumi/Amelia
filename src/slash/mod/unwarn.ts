@@ -1,5 +1,5 @@
 import { SlashCommand } from "../../types/helpers";
-import {Client, ChatInputCommandInteraction, MessageFlagsBitField} from "discord.js";
+import {Client, ChatInputCommandInteraction, MessageFlagsBitField, PermissionsBitField} from "discord.js";
 import { defaultPermissions } from "../../helpers";
 import {
   prepareModeration,
@@ -36,6 +36,7 @@ module.exports = {
     },
   ],
   permissions: {
+    user: PermissionsBitField.Flags.ModerateMembers,
     bot: defaultPermissions,
   },
   run: async (client: Client, interaction: ChatInputCommandInteraction) => {

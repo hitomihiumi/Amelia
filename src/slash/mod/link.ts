@@ -4,6 +4,7 @@ import {
   ChatInputCommandInteraction,
   EmbedBuilder,
   MessageFlagsBitField,
+  PermissionsBitField,
 } from "discord.js";
 import { defaultPermissions } from "../../helpers";
 import { prepareModeration, replyError } from "../../helpers/moderation";
@@ -19,6 +20,7 @@ module.exports = {
   },
   options: [],
   permissions: {
+    user: PermissionsBitField.Flags.ModerateMembers,
     bot: defaultPermissions,
   },
   run: async (client: Client, interaction: ChatInputCommandInteraction) => {

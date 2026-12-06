@@ -51,7 +51,8 @@ function groupCommandLoad(manifest: Manifest, dir: string) {
 
 /**
  * The commands of a `standalone` category: each file becomes its own top-level slash command,
- * inheriting the default member permission and contexts of the category.
+ * with its own default member permission (the category's when it names none) and the category's
+ * contexts.
  */
 function standaloneCommandsLoad(manifest: Manifest, dir: string) {
   const loaded: { pull: SlashCommand; slashCommand: SlashCommandBuilder }[] = [];
@@ -73,6 +74,7 @@ function standaloneCommandsLoad(manifest: Manifest, dir: string) {
     }
 
     pull.category = manifest.name;
+    pull.categoryPermission = manifest.permissions?.user ?? null;
     if (manifest.permissions?.user && !pull.permissions?.user) {
       pull.permissions = { bot: pull.permissions?.bot ?? [], user: manifest.permissions.user };
     }

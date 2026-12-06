@@ -57,6 +57,7 @@ module.exports = {
     },
   ],
   permissions: {
+    user: PermissionsBitField.Flags.ManageMessages,
     bot: [...defaultPermissions, PermissionsBitField.Flags.ManageMessages],
   },
   run: async (client: Client, interaction: ChatInputCommandInteraction) => {

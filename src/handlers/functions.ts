@@ -27,6 +27,11 @@ import {
 } from "discord.js";
 import { APIEmbed, MessageFlags } from "discord-api-types/v10";
 import { t, tObject } from "../i18n/helpers";
+import {
+  type PermissionSubject,
+  type StoredCommandPermission,
+  resolveCommandPermission,
+} from "../helpers/commandPermissions";
 import { en } from "../i18n/locales/en";
 import { ru } from "../i18n/locales/ru";
 import { uk } from "../i18n/locales/uk";
@@ -288,95 +293,80 @@ export async function extendedPermissionCommand(
   guild: Guild,
   interaction: any,
   lang: string,
-  cmd_name: string,
-  category?: string,
+  command: PermissionSubject,
 ) {
   // A command's own entry wins; otherwise the entry of its category (the dashboard configures
-  // categories: "mod", "setting"...) applies to every command in it.
-  let perm = await guild.get(`permissions.commands.${cmd_name}`);
-  if (!perm && category && category !== cmd_name) {
-    perm = await guild.get(`permissions.commands.${category}`);
-  }
+  // categories: "setting", "custom"...) applies to every command in it.
+  const entries = (await guild.get("permissions.commands")) as
+    | Record<string, StoredCommandPermission>
+    | undefined;
+  const perm = resolveCommandPermission(entries, command);
+  if (!perm.configured) return true;
 
-  if (perm) {
-    if (perm.roles.length || perm.permission) {
-      if (perm.roles.length) {
-        let tempArr = [];
+  if (perm.roles.length) {
+    const memberRoles = perm.roles.filter((role) => interaction.member.roles.cache.has(role.id));
 
-        for (const role of perm.roles) {
-          if (interaction.member.roles.cache.has(role.id)) {
-            tempArr.push(role);
-          }
-        }
+    if (memberRoles.length) {
+      if (memberRoles.some((r) => r.type === "allow")) return true;
+      interaction.reply({
+        embeds: [
+          guild.client.holder.embed.error(
+            lang,
+            t(
+              guild.client,
+              lang,
+              "functions.permission_check.commands.extended_permission.role.denied",
+              memberRoles
+                .filter((r) => r.type === "deny")
+                .map((r) => `<@&${r.id}>`)
+                .join(" "),
+            ),
+          ),
+        ],
+        flags: MessageFlags.Ephemeral,
+      });
+      return false;
+    }
 
-        if (tempArr.length) {
-          if (tempArr.some((r) => r.type === "allow")) {
-            return true;
-          } else {
-            interaction.reply({
-              embeds: [
-                guild.client.holder.embed.error(
-                  lang,
-                  t(
-                    guild.client,
-                    lang,
-                    "functions.permission_check.commands.extended_permission.role.denied",
-                    tempArr
-                      .filter((r) => r.type === "deny")
-                      .map((r) => `<@&${r.id}>`)
-                      .join(" "),
-                  ),
-                ),
-              ],
-              flags: MessageFlags.Ephemeral,
-            });
-            return false;
-          }
-        } else {
-          interaction.reply({
-            embeds: [
-              guild.client.holder.embed.error(
-                lang,
-                t(
-                  guild.client,
-                  lang,
-                  "functions.permission_check.commands.extended_permission.role.any_role",
-                  perm.roles
-                    .filter((r: { id: string; type: string }) => r.type === "allow")
-                    .map((r: { id: string; type: string }) => `<@&${r.id}>`)
-                    .join(" "),
-                ),
-              ),
-            ],
-            flags: MessageFlags.Ephemeral,
-          });
-          return false;
-        }
-      }
-      if (perm.permission) {
-        if (!interaction.member.permissions.has(perm.permission)) {
-          interaction.reply({
-            embeds: [
-              guild.client.holder.embed.error(
-                lang,
-                t(
-                  guild.client,
-                  lang,
-                  "functions.permission_check.commands.user_permission",
-                  cmd_name,
-                  translatePermission(guild.client, lang, perm.permissions),
-                ),
-              ),
-            ],
-            flags: MessageFlags.Ephemeral,
-          });
-          return false;
-        }
-      }
-    } else {
-      return true;
+    const allowed = perm.roles.filter((r) => r.type === "allow");
+    if (allowed.length) {
+      interaction.reply({
+        embeds: [
+          guild.client.holder.embed.error(
+            lang,
+            t(
+              guild.client,
+              lang,
+              "functions.permission_check.commands.extended_permission.role.any_role",
+              allowed.map((r) => `<@&${r.id}>`).join(" "),
+            ),
+          ),
+        ],
+        flags: MessageFlags.Ephemeral,
+      });
+      return false;
     }
   }
+
+  if (perm.permission && !interaction.member.permissions.has(perm.permission)) {
+    interaction.reply({
+      embeds: [
+        guild.client.holder.embed.error(
+          lang,
+          t(
+            guild.client,
+            lang,
+            "functions.permission_check.commands.user_permission",
+            command.name,
+            translatePermission(guild.client, lang, perm.permission),
+          ),
+        ),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
+    return false;
+  }
+
   return true;
 }
 
