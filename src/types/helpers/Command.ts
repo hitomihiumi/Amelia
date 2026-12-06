@@ -40,6 +40,11 @@ export interface SlashCommand {
     | _options.AttachmentOption
   >;
   context?: InteractionContextType[];
+  /**
+   * Name of the category folder the command was loaded from (set by the loader). Command
+   * permissions configured for the category in the dashboard apply to the command too.
+   */
+  category?: string;
   run: (client: Client, interaction: ChatInputCommandInteraction) => void;
 }
 
@@ -54,6 +59,12 @@ export interface Manifest {
     [key: string]: SlashCommand;
   };
   context: InteractionContextType[];
+  /**
+   * Register every command of the folder as its own top-level slash command (`/ban`) instead of
+   * a subcommand of the category (`/mod ban`). The commands inherit the category's default
+   * member permission and contexts unless they set their own.
+   */
+  standalone?: boolean;
 }
 
 export type AnySlash = SlashCommand | Manifest;

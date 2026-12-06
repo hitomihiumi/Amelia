@@ -1,7 +1,5 @@
 import {
   ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
   Client,
   Message,
   MessageActionRowComponentBuilder,
@@ -13,10 +11,14 @@ import type { JTCPreset } from "../types/helpers/UserSchema";
 import { JTC_PRESET_LIMIT, presetSummary } from "./jtcPresets";
 
 export const JTC_PRESET_SELECT_ID = "I_jtc:preset";
+/** Buttons of control messages posted before the actions moved into the preset select. */
 export const JTC_PRESET_SAVE_ID = "I_jtc:preset_save";
 export const JTC_PRESET_DELETE_ID = "I_jtc:preset_delete";
+/** Values of the action options of the preset select (preset ids are hex, they never collide). */
+export const JTC_PRESET_ACTION_SAVE = "action:save";
+export const JTC_PRESET_ACTION_DELETE = "action:delete";
 export const JTC_PRESET_DELETE_SELECT_ID = "I_jtc:preset_delete_select";
-/** Value of the placeholder option shown when the user has no presets. */
+/** Value of the placeholder option older control messages showed when the user had no presets. */
 export const JTC_PRESET_NONE = "none";
 
 function summaryOf(client: Client, lang: string, preset: JTCPreset): string {
@@ -36,7 +38,10 @@ function presetOptions(client: Client, lang: string, presets: JTCPreset[]) {
   );
 }
 
-/** Row 3 of the control message: the "apply preset" select. */
+/**
+ * Row 3 of the control message: one select for everything about presets. The saved presets come
+ * first (picking one applies it), then the "save current settings" and "delete a preset" actions.
+ */
 export function buildPresetSelectRow(
   client: Client,
   lang: string,
@@ -45,40 +50,39 @@ export function buildPresetSelectRow(
   const select = new StringSelectMenuBuilder()
     .setCustomId(JTC_PRESET_SELECT_ID)
     .setPlaceholder(t(client, lang, "functions.join_to_create.preset.placeholder"))
-    .setMaxValues(1);
+    .setMaxValues(1)
+    .addOptions(presetOptions(client, lang, presets.slice(0, JTC_PRESET_LIMIT)))
+    .addOptions(
+      new StringSelectMenuOptionBuilder()
+        .setEmoji("💾")
+        .setLabel(t(client, lang, "functions.join_to_create.preset.actions.save"))
+        .setValue(JTC_PRESET_ACTION_SAVE)
+        .setDescription(
+          t(
+            client,
+            lang,
+            "functions.join_to_create.preset.actions.save_description",
+            JTC_PRESET_LIMIT,
+          ).slice(0, 100),
+        ),
+    );
 
   if (presets.length > 0) {
-    select.addOptions(presetOptions(client, lang, presets));
-  } else {
-    // A select needs at least one option; its handler explains how to save a preset.
     select.addOptions(
       new StringSelectMenuOptionBuilder()
-        .setLabel(t(client, lang, "functions.join_to_create.preset.none"))
-        .setValue(JTC_PRESET_NONE)
-        .setDescription(t(client, lang, "functions.join_to_create.preset.none_description")),
+        .setEmoji("🗑️")
+        .setLabel(t(client, lang, "functions.join_to_create.preset.actions.delete"))
+        .setValue(JTC_PRESET_ACTION_DELETE)
+        .setDescription(
+          t(client, lang, "functions.join_to_create.preset.actions.delete_description").slice(
+            0,
+            100,
+          ),
+        ),
     );
   }
 
   return new ActionRowBuilder<MessageActionRowComponentBuilder>().setComponents(select);
-}
-
-/** Row 4 of the control message: save / delete buttons. */
-export function buildPresetButtonsRow(
-  client: Client,
-  lang: string,
-  presets: JTCPreset[],
-): ActionRowBuilder<MessageActionRowComponentBuilder> {
-  return new ActionRowBuilder<MessageActionRowComponentBuilder>().setComponents(
-    new ButtonBuilder()
-      .setCustomId(JTC_PRESET_SAVE_ID)
-      .setStyle(ButtonStyle.Success)
-      .setLabel(t(client, lang, "functions.join_to_create.preset.buttons.save")),
-    new ButtonBuilder()
-      .setCustomId(JTC_PRESET_DELETE_ID)
-      .setStyle(ButtonStyle.Danger)
-      .setLabel(t(client, lang, "functions.join_to_create.preset.buttons.delete"))
-      .setDisabled(presets.length === 0),
-  );
 }
 
 /** Ephemeral select listing the presets that can be deleted. */
@@ -107,15 +111,17 @@ export function isControlMessage(client: Client, message: Message | null | undef
   return message.components.some((row) =>
     "components" in row
       ? (row.components as { customId?: string | null }[]).some(
-          (c) => c.customId === JTC_PRESET_SAVE_ID,
+          (c) => c.customId === JTC_PRESET_SELECT_ID || c.customId === JTC_PRESET_SAVE_ID,
         )
       : false,
   );
 }
 
 /**
- * Re-renders the preset select + delete button on a control message (rows 3 and 4) and keeps
- * rows 1-2 untouched. Best effort: never throws, so a failure cannot break the main reply.
+ * Re-renders the preset select of a control message (row 3) and keeps rows 1-2 untouched. The
+ * save / delete buttons of older messages (row 4) are dropped: the select carries them now.
+ * Re-rendering also clears the option the user just picked, so the same action can be picked
+ * again. Best effort: never throws, so a failure cannot break the main reply.
  */
 export async function refreshControlMessage(
   client: Client,
@@ -129,11 +135,7 @@ export async function refreshControlMessage(
       .slice(0, 2)
       .map((row) => ActionRowBuilder.from(row as any) as ActionRowBuilder<any>);
     await message.edit({
-      components: [
-        ...keep,
-        buildPresetSelectRow(client, lang, presets),
-        buildPresetButtonsRow(client, lang, presets),
-      ],
+      components: [...keep, buildPresetSelectRow(client, lang, presets)],
     });
   } catch (error) {
     console.error("[JTC] Failed to refresh preset controls:", error);

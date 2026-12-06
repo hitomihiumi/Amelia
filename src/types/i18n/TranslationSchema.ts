@@ -90,7 +90,12 @@ export interface TranslationSchema {
           category: string;
           channel: string;
           default_name: string;
+          mode: string;
         };
+      };
+      modes: {
+        return: string;
+        new: string;
       };
       buttons: {
         enable: string;
@@ -98,6 +103,7 @@ export interface TranslationSchema {
         setup: string;
         set_channel: string;
         change_name: string;
+        mode: string;
       };
       select_menus: {
         channel: {
@@ -328,7 +334,6 @@ export interface TranslationSchema {
         no_dashboard: string;
       };
     };
-
 
     bank: {
       messages: {
@@ -2641,6 +2646,12 @@ export interface TranslationSchema {
         none: string;
         none_description: string;
         none_hint: string;
+        actions: {
+          save: string;
+          save_description: string;
+          delete: string;
+          delete_description: string;
+        };
         buttons: {
           save: string;
           delete: string;
@@ -2788,6 +2799,7 @@ export interface TranslationSchema {
       };
       msg: {
         owner: string;
+        auto_owner: string;
         open: string;
         close: string;
         show: string;

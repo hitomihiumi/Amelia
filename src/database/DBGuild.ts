@@ -16,6 +16,7 @@ type GuildPath =
   | "utils.join_to_create.channel"
   | "utils.join_to_create.category"
   | "utils.join_to_create.default_name"
+  | "utils.join_to_create.mode"
   | "utils.counter.enabled"
   | "utils.counter.category"
   | "utils.counter.channels"

@@ -1,6 +1,7 @@
 import { REST, Routes, Guild as DJSGUILD, Client } from "discord.js";
 import { Guild } from "../helpers";
 import { commandLoader } from "./cmdLoaders";
+import { SlashCommand } from "../types/helpers";
 module.exports = async (client: Client) => {
   try {
     let commands = new Array();
@@ -55,10 +56,12 @@ async function changeDefaultPermission(cmds: any[], djsguild: DJSGUILD, client: 
   if (!permissions) return cmds;
   let copyCMDS = cmds;
   for (const cmd of copyCMDS) {
-    if (permissions[cmd.name]) {
-      if (permissions[cmd.name].permission) {
-        cmd.default_member_permissions = String(permissions[cmd.name].permission);
-      }
+    // Standalone commands (/ban, /warn...) follow the permission set for their category ("mod")
+    const category = (client.holder.cmds.slashCommands.get(cmd.name) as SlashCommand | undefined)
+      ?.category;
+    const entry = permissions[cmd.name] ?? (category ? permissions[category] : undefined);
+    if (entry?.permission) {
+      cmd.default_member_permissions = String(entry.permission);
     }
   }
   return copyCMDS;
