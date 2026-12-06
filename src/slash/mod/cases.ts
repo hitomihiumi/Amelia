@@ -1,5 +1,5 @@
 import { SlashCommand, ModerationCaseType } from "../../types/helpers";
-import {Client, ChatInputCommandInteraction, EmbedBuilder, MessageFlags, MessageFlagsBitField} from "discord.js";
+import {Client, ChatInputCommandInteraction, EmbedBuilder, MessageFlags, MessageFlagsBitField, PermissionsBitField} from "discord.js";
 import { defaultPermissions } from "../../helpers";
 import { prepareModeration } from "../../helpers/moderation";
 import { t } from "../../i18n/helpers";
@@ -33,6 +33,7 @@ module.exports = {
     },
   ],
   permissions: {
+    user: PermissionsBitField.Flags.ModerateMembers,
     bot: defaultPermissions,
   },
   run: async (client: Client, interaction: ChatInputCommandInteraction) => {

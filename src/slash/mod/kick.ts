@@ -35,6 +35,7 @@ module.exports = {
     },
   ],
   permissions: {
+    user: PermissionsBitField.Flags.KickMembers,
     bot: [...defaultPermissions, PermissionsBitField.Flags.KickMembers],
   },
   run: async (client: Client, interaction: ChatInputCommandInteraction) => {

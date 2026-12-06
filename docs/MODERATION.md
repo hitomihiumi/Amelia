@@ -29,10 +29,21 @@ the case log, the direct messages and the escalation stay consistent.
 
 Every moderation action is its own slash command (`/warn`, `/ban`...). The files live in
 `src/slash/mod/`, whose manifest is marked `standalone`: the loader registers each file as a
-top-level command instead of a `/mod` subcommand, and each command inherits the category's default
-`Moderate Members` permission. Using one requires either a role from `moderation.moderation_roles` or
-the `Moderate Members` permission. Command permissions configured in the dashboard for the `mod`
-category apply to all of them.
+top-level command instead of a `/mod` subcommand.
+
+Each command has its own default member permission, matching what it does: `/purge` needs Manage
+Messages, `/ban` and `/unban` Ban Members, `/kick` Kick Members, `/slowmode` Manage Channels, the
+rest Moderate Members. The dashboard (Commands page, Moderation card) sets the required permission
+and the allowed and denied roles of every command separately, stored under the command's name in
+`permissions.commands` (`src/helpers/commandPermissions.ts`). An older entry for the whole `mod`
+category still applies to commands without their own entry; its required permission only when it
+was changed from Moderate Members.
+
+Using a command requires being a moderator (a role from `moderation.moderation_roles`, Moderate
+Members, Administrator or the owner) or, from the command's own settings, holding its required
+permission or one of its allowed roles. Global slash commands carry the defaults from the code:
+Discord hides a command from members without that permission until the server opens it in
+Server Settings → Integrations.
 
 | Command | Description |
 | --- | --- |

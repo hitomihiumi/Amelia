@@ -42,9 +42,12 @@ export interface SlashCommand {
   context?: InteractionContextType[];
   /**
    * Name of the category folder the command was loaded from (set by the loader). Command
-   * permissions configured for the category in the dashboard apply to the command too.
+   * permissions configured for the category in the dashboard apply to the command too, unless
+   * the command has its own entry.
    */
   category?: string;
+  /** Default member permission of the category (set by the loader for standalone categories). */
+  categoryPermission?: bigint | null;
   run: (client: Client, interaction: ChatInputCommandInteraction) => void;
 }
 
