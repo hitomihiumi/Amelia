@@ -385,7 +385,7 @@ export class ModerationService {
     }
   }
 
-  /** Build the embed used both in the moderation log and in `/mod case`. */
+  /** Build the embed used both in the moderation log and in `/case`. */
   public async buildCaseEmbed(entry: ModerationCase, lang?: string): Promise<EmbedBuilder> {
     const language = lang ?? (await this.lang());
     const typeName = await this.typeName(entry.type as ModerationCaseType, language);

@@ -84,7 +84,13 @@ export type ScenarioActionType =
   | "set_variable"
   | "edit_message"
   | "delete_message"
-  | "reply";
+  | "reply"
+  | "toggle_role"
+  | "set_nickname"
+  | "add_reaction"
+  | "pin_message"
+  | "wait"
+  | "random";
 
 export type ScenarioTriggerType = "button" | "select_menu" | "modal_submit";
 
@@ -130,7 +136,7 @@ export interface ScenarioAction {
    */
   layoutId?: string;
   ephemeral?: boolean;
-  // For add_role/remove_role
+  // For add_role/remove_role/toggle_role
   roleId?: string;
   // For create_thread
   threadName?: string;
@@ -144,7 +150,24 @@ export interface ScenarioAction {
   // For delete_message
   deleteOriginal?: boolean;
   deleteDelay?: number; // Delay in ms before deleting
+  // For set_nickname: the new nickname (variables allowed); empty resets it to the username
+  nickname?: string;
+  // For add_reaction: a unicode emoji or a custom emoji (`<:name:id>` or its id)
+  emoji?: string;
+  // For pin_message: unpin instead of pin
+  unpin?: boolean;
+  // For wait: pause before the next step, in seconds
+  waitSeconds?: number;
+  // For random: how many outcomes ("1".."n") to pick from
+  branches?: number;
 }
+
+/**
+ * Outcomes an action can end with, each of which a step can link to its own next step
+ * (`ScenarioStep.onOutcome`): `toggle_role` gave ("added") or took ("removed") the role,
+ * `random` picked "1".."n".
+ */
+export type ScenarioOutcome = string;
 
 export interface ScenarioStep {
   id: string;
@@ -163,6 +186,31 @@ export interface ScenarioStep {
    * a scenario no longer needs a second scenario triggered by that component.
    */
   onInteraction?: Record<string, string>;
+  /**
+   * Next step per outcome of the action (see `ScenarioOutcome`): a role toggle continues one way
+   * when it gave the role and another when it took it. An outcome without a link continues with
+   * `onSuccess`.
+   */
+  onOutcome?: Record<ScenarioOutcome, string>;
+}
+
+/**
+ * One more way into a scenario: several components can start the same scenario, each at its own
+ * step. A button and the modal it opens elsewhere, two buttons, a select menu and a modal...
+ * end up in one scenario instead of one scenario per component.
+ */
+export interface ScenarioEntryTrigger {
+  id: string;
+  type: ScenarioTriggerType;
+  componentId: string;
+  /** The step this trigger starts at. */
+  stepId: string;
+  /**
+   * Count a run started here against the cooldown and the use limits. Off by default: an extra
+   * trigger usually continues a run the main trigger already counted (the submit of a modal
+   * opened by the button).
+   */
+  countsAsRun?: boolean;
 }
 
 export interface ScenarioCustom {
@@ -175,6 +223,8 @@ export interface ScenarioCustom {
     type: ScenarioTriggerType;
     componentId: string; // ID of button/select menu/modal that triggers this
   } | null;
+  /** More components that start this scenario, each at its own step. */
+  extraTriggers?: ScenarioEntryTrigger[];
   variables?: Record<string, string>; // Predefined variables
   steps: ScenarioStep[];
   // Restrictions
@@ -195,6 +245,10 @@ export interface ScenarioCustom {
 export const SCENARIO_LIMITS = {
   MAX_SCENARIOS_PER_GUILD: 10,
   MAX_STEPS_PER_SCENARIO: 20,
+  MAX_EXTRA_TRIGGERS: 5,
+  MAX_WAIT_SECONDS: 60,
+  MIN_RANDOM_BRANCHES: 2,
+  MAX_RANDOM_BRANCHES: 5,
   MAX_EXECUTIONS_PER_RUN: 50,
   MAX_SELECT_MENU_OPTIONS: 25,
   MAX_EMBED_FIELDS: 25,

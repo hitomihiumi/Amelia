@@ -10,13 +10,13 @@ allocated atomically through the `Guild.modCaseSeq` counter, so parallel actions
 
 | Type | Created by | Active |
 | --- | --- | --- |
-| `warn` | `/mod warn`, auto moderation | until revoked or expired |
-| `mute` | `/mod mute`, auto moderation, escalation | until the Discord time out ends or it is revoked |
-| `kick` | `/mod kick`, auto moderation, escalation | no |
-| `ban` | `/mod ban`, auto moderation, escalation | until revoked or, for temporary bans, until `expiresAt` |
-| `note` | `/mod note` | no |
+| `warn` | `/warn`, auto moderation | until revoked or expired |
+| `mute` | `/mute`, auto moderation, escalation | until the Discord time out ends or it is revoked |
+| `kick` | `/kick`, auto moderation, escalation | no |
+| `ban` | `/ban`, auto moderation, escalation | until revoked or, for temporary bans, until `expiresAt` |
+| `note` | `/note` | no |
 | `unwarn` / `unmute` / `unban` | revocations | no |
-| `purge` | `/mod purge` | no |
+| `purge` | `/purge` | no |
 
 Cases are mirrored into the generic `History` table (`HistoryType.MODERATION`) and posted to the
 channel configured in `moderation.log_channel`.
@@ -27,24 +27,28 @@ the case log, the direct messages and the escalation stay consistent.
 
 ## Commands
 
-All subcommands live under `/mod` and require either a role from `moderation.moderation_roles` or
-the `Moderate Members` permission.
+Every moderation action is its own slash command (`/warn`, `/ban`...). The files live in
+`src/slash/mod/`, whose manifest is marked `standalone`: the loader registers each file as a
+top-level command instead of a `/mod` subcommand, and each command inherits the category's default
+`Moderate Members` permission. Using one requires either a role from `moderation.moderation_roles` or
+the `Moderate Members` permission. Command permissions configured in the dashboard for the `mod`
+category apply to all of them.
 
 | Command | Description |
 | --- | --- |
-| `/mod warn <user> [reason]` | Warn a member and run the escalation check |
-| `/mod unwarn <case> [reason]` | Revoke any active case by its number |
-| `/mod mute <user> <duration> [reason]` | Discord time out, capped at 28 days |
-| `/mod unmute <user> [reason]` | Remove the time out |
-| `/mod kick <user> [reason]` | Kick a member |
-| `/mod ban <user> [duration] [reason] [delete_days]` | Permanent or temporary ban |
-| `/mod unban <user> [reason]` | Lift a ban |
-| `/mod note <user> <text>` | Private note, no punishment |
-| `/mod case <number>` | Show one case |
-| `/mod cases [user] [page]` | Browse the case log |
-| `/mod purge <amount> [user] [contains]` | Bulk delete recent messages |
-| `/mod slowmode <duration> [channel]` | Set the slowmode of a channel |
-| `/mod link` | Print the links to the report and appeal forms |
+| `/warn <user> [reason]` | Warn a member and run the escalation check |
+| `/unwarn <case> [reason]` | Revoke any active case by its number |
+| `/mute <user> <duration> [reason]` | Discord time out, capped at 28 days |
+| `/unmute <user> [reason]` | Remove the time out |
+| `/kick <user> [reason]` | Kick a member |
+| `/ban <user> [duration] [reason] [delete_days]` | Permanent or temporary ban |
+| `/unban <user> [reason]` | Lift a ban |
+| `/note <user> <text>` | Private note, no punishment |
+| `/case <number>` | Show one case |
+| `/cases [user] [page]` | Browse the case log |
+| `/purge <amount> [user] [contains]` | Bulk delete recent messages |
+| `/slowmode <duration> [channel]` | Set the slowmode of a channel |
+| `/link` | Print the links to the report and appeal forms |
 
 Durations accept `30m`, `2h30m`, `7d`; a bare number is read as minutes.
 
@@ -163,7 +167,7 @@ Guild settings live under the `moderation.*` paths (see `scripts/generate-schema
   `moderation.auto_moderation.rules` (the ids of the Discord rules)
 
 Set `DASHBOARD_URL` in the environment so the bot can put the appeal link into the direct messages
-it sends to punished members, and so `/mod link` can print the form links.
+it sends to punished members, and so `/link` can print the form links.
 
 After changing a path, run `npm run generate:schema`, add the column to `prisma/schema.prisma`,
 create a migration and copy the schema, the generated mapping and the types to the dashboard

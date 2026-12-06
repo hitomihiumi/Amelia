@@ -18,12 +18,21 @@ import {
   isTempChannelOwner,
   sanitizePresets,
 } from "../../helpers/jtcPresets";
-import { JTC_PRESET_NONE, JTC_PRESET_SELECT_ID } from "../../helpers/jtcPresetsUi";
+import {
+  JTC_PRESET_ACTION_DELETE,
+  JTC_PRESET_ACTION_SAVE,
+  JTC_PRESET_NONE,
+  JTC_PRESET_SELECT_ID,
+  refreshControlMessage,
+} from "../../helpers/jtcPresetsUi";
+import { startPresetDelete, startPresetSave } from "../../helpers/jtcPresetActions";
 import type { JTCPresetOverwrite } from "../../types/helpers/UserSchema";
 
 /**
- * Applies a saved Join To Create preset (name, user limit, bitrate, region, permissions)
- * to the caller's temporary channel. Owner only. Presets are re-read from the database.
+ * The preset select of the Join To Create control message. Picking a preset applies it (name,
+ * user limit, bitrate, region, permissions) to the caller's temporary channel, owner only;
+ * the last options save the current settings as a preset or delete one.
+ * Presets are re-read from the database.
  */
 module.exports = {
   customId: JTC_PRESET_SELECT_ID,
@@ -37,9 +46,21 @@ module.exports = {
       const voiceChannel = interaction.member.voice?.channel;
       if (!voiceChannel) return;
 
+      const presetId = interaction.values[0];
+
+      if (presetId === JTC_PRESET_ACTION_SAVE || presetId === JTC_PRESET_ACTION_DELETE) {
+        // The save modal stays open for minutes: clear the pick as soon as it is shown
+        if (presetId === JTC_PRESET_ACTION_SAVE) {
+          await startPresetSave(client, interaction, () => void resetSelect(client, interaction));
+        } else {
+          await startPresetDelete(client, interaction);
+          await resetSelect(client, interaction);
+        }
+        return;
+      }
+
       const guild = new Guild(client, interaction.guild);
       const lang = await guild.get("settings.language");
-      const presetId = interaction.values[0];
 
       if (presetId === JTC_PRESET_NONE) {
         return interaction.reply({
@@ -133,6 +154,7 @@ module.exports = {
         }
 
         await interaction.editReply({ content });
+        await resetSelect(client, interaction);
       } catch (error) {
         console.error("[JTC] Failed to apply preset:", error);
         await interaction
@@ -144,6 +166,26 @@ module.exports = {
     }
   },
 } as SelectMenu;
+
+/**
+ * Re-render the select so the option just picked is cleared: Discord sends nothing when the
+ * option that is already selected is picked again. Only the owner's own control message mirrors
+ * their presets, so other people's picks leave it alone.
+ */
+async function resetSelect(client: Client, interaction: StringSelectMenuInteraction) {
+  try {
+    if (!interaction.guild) return;
+    const guild = new Guild(client, interaction.guild);
+    const map = await guild.cache.get("temp.join_to_create.map");
+    if (!isTempChannelOwner(map, interaction.channelId, interaction.user.id)) return;
+    const lang = await guild.get("settings.language");
+    const user = new User(client, interaction.user, interaction.guild);
+    const presets = sanitizePresets(await user.get("presets.jtc"));
+    await refreshControlMessage(client, lang, interaction.message, presets);
+  } catch (error) {
+    console.error("[JTC] Failed to reset the preset select:", error);
+  }
+}
 
 /** Ids of stored overwrites whose role / member still exists in the guild. */
 async function resolveExisting(

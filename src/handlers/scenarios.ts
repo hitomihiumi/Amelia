@@ -9,7 +9,7 @@ import {
 import { Guild } from "../helpers";
 import { ScenarioRunner } from "../helpers";
 import { ScenarioRunOptions, ScenarioRunResult } from "../helpers/custom/ScenarioRunner";
-import { findContinuation } from "../helpers/custom/scenarioFlow";
+import { findContinuation, findEntryTrigger } from "../helpers/custom/scenarioFlow";
 import { ScenarioCustom } from "../types/helpers";
 import { t } from "../i18n/helpers";
 
@@ -147,6 +147,16 @@ export async function handleScenarioInteraction(
       return true;
     }
 
+    // One more way into a scenario: this component starts it at the step its trigger points to
+    const entry = findEntryTrigger(scenarios, triggerType, interaction.customId);
+    if (entry) {
+      await runScenario(client, typedInteraction, entry.scenario, guild, {
+        startStepId: entry.trigger.stepId,
+        countsAsRun: entry.trigger.countsAsRun === true,
+      });
+      return true;
+    }
+
     // Check if this is a custom component without a trigger
     const isCustomComponent = await checkIfCustomComponent(
       guild,
@@ -225,5 +235,9 @@ export async function findScenarioByComponentId(
   componentId: string,
 ): Promise<ScenarioCustom | undefined> {
   const scenarios = await getGuildScenarios(client, guildId);
-  return scenarios.find((s) => s.trigger?.componentId === componentId);
+  return scenarios.find(
+    (s) =>
+      s.trigger?.componentId === componentId ||
+      s.extraTriggers?.some((trigger) => trigger.componentId === componentId),
+  );
 }

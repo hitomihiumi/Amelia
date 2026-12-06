@@ -19,6 +19,7 @@ import {
 } from "discord.js";
 import { defaultPermissions, Guild } from "../../helpers";
 import { t } from "../../i18n/helpers";
+import { JtcMode, normalizeJtcMode } from "../../helpers/jtcState";
 
 module.exports = {
   name: "jtc",
@@ -60,6 +61,11 @@ module.exports = {
         .setLabel(`${t(client, lang, "commands.jtc.buttons.setup")}`)
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(!settings.enabled),
+      new ButtonBuilder()
+        .setCustomId("NI_jtc:mode")
+        .setLabel(`${t(client, lang, "commands.jtc.buttons.mode")}`)
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(!settings.enabled),
     );
 
     let channel_row = new ActionRowBuilder<MessageActionRowComponentBuilder>().setComponents(
@@ -99,6 +105,7 @@ module.exports = {
             .setStyle(settings.enabled ? ButtonStyle.Danger : ButtonStyle.Success);
           row.components[1].data.disabled = !row.components[1].data.disabled;
           row.components[2].data.disabled = !row.components[2].data.disabled;
+          row.components[3].data.disabled = !row.components[3].data.disabled;
           channel_row.components[0].data.disabled = !channel_row.components[0].data.disabled;
 
           embed = updateFields(embed, client, lang, settings, interaction);
@@ -133,6 +140,14 @@ module.exports = {
 
           settings.category = category.id;
           settings.channel = channel.id;
+
+          embed = updateFields(embed, client, lang, settings, interaction);
+
+          await i.update({ embeds: [embed], components: [channel_row, row] });
+        } else if (i.customId === "NI_jtc:mode") {
+          const mode = normalizeJtcMode(settings.mode) === "return" ? "new" : "return";
+          await mostUsedQueries.setMode(guild, mode);
+          settings.mode = mode;
 
           embed = updateFields(embed, client, lang, settings, interaction);
 
@@ -233,6 +248,11 @@ function updateFields(
       value: `${client.holder.utils.reVar(settings.default_name, interaction.user.displayName)}`,
       inline: true,
     },
+    {
+      name: `${t(client, lang, "commands.jtc.embeds.fields.mode")}`,
+      value: t(client, lang, `commands.jtc.modes.${normalizeJtcMode(settings.mode)}`),
+      inline: true,
+    },
   );
 }
 
@@ -251,5 +271,8 @@ const mostUsedQueries = {
   },
   setEnabled: async (guild: Guild, val: boolean) => {
     return await guild.set("utils.join_to_create.enabled", val);
+  },
+  setMode: async (guild: Guild, mode: JtcMode) => {
+    return await guild.set("utils.join_to_create.mode", mode);
   },
 };

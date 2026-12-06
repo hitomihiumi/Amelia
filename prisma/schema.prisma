@@ -24,6 +24,7 @@ model Guild {
   jtcChannel     String?
   jtcCategory    String?
   jtcDefaultName String  @default("%{VAR}% channel")
+  jtcMode        String  @default("return") // return | new
 
   // Counter settings
   counterEnabled  Boolean @default(false)

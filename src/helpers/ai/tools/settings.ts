@@ -485,6 +485,11 @@ export const SECTIONS: Section[] = [
         note: "where rooms are created",
       },
       { key: "utils.join_to_create.default_name", spec: text(100, false, 1) },
+      {
+        key: "utils.join_to_create.mode",
+        spec: oneOf("return", "new"),
+        note: "owner joins again: return = back to their room, new = new room, old one to a random member",
+      },
     ],
     check: async (view) => {
       if (!(await view.get("utils.join_to_create.enabled"))) return null;

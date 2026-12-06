@@ -30,6 +30,7 @@ function groupCommandLoad(manifest: Manifest, dir: string) {
         return;
       }
 
+      pull.category = manifest.name;
       manifest.commands[pull.name] = pull;
 
       command.addSubcommand((sub) => {
@@ -46,6 +47,42 @@ function groupCommandLoad(manifest: Manifest, dir: string) {
   });
 
   return { command, manifest };
+}
+
+/**
+ * The commands of a `standalone` category: each file becomes its own top-level slash command,
+ * inheriting the default member permission and contexts of the category.
+ */
+function standaloneCommandsLoad(manifest: Manifest, dir: string) {
+  const loaded: { pull: SlashCommand; slashCommand: SlashCommandBuilder }[] = [];
+  const folder = path.resolve(__dirname, `./../slash/${dir}`);
+
+  for (const file of readdirSync(folder)) {
+    if (
+      !file.endsWith(".js") ||
+      file === "manifest.js" ||
+      lstatSync(path.join(folder, file)).isDirectory()
+    ) {
+      continue;
+    }
+
+    const pull = require(path.join(folder, file)) as SlashCommand;
+    if (!pull.name || !pull.description) {
+      console.log(`Error loading ${dir}/${file}`.bgRed);
+      continue;
+    }
+
+    pull.category = manifest.name;
+    if (manifest.permissions?.user && !pull.permissions?.user) {
+      pull.permissions = { bot: pull.permissions?.bot ?? [], user: manifest.permissions.user };
+    }
+    if (!pull.context && manifest.context) pull.context = manifest.context;
+
+    const { slashCommand } = commandLoad(pull, `${dir}/${file}`);
+    loaded.push({ pull, slashCommand });
+  }
+
+  return loaded;
 }
 
 function commandLoad(pull: SlashCommand, dir: string) {
@@ -190,6 +227,18 @@ export function commandLoader(client: Client) {
             return;
           }
 
+          if (man.manifest.standalone) {
+            for (const { pull, slashCommand } of standaloneCommandsLoad(man.manifest, dir)) {
+              if (client.holder.cmds.slashCommands.has(pull.name)) {
+                console.log(`Duplicate slash command name "${pull.name}" in ${dir}`.bgRed);
+                continue;
+              }
+              commands.push(slashCommand.toJSON());
+              client.holder.cmds.slashCommands.set(pull.name, pull);
+            }
+            return;
+          }
+
           const { command, manifest } = groupCommandLoad(man.manifest, dir);
 
           client.holder.cmds.slashCommands.set(`${manifest.name}`, manifest);
@@ -216,6 +265,16 @@ export function commandLoader(client: Client) {
 
       if (lstatSync(relativePath).isDirectory()) {
         const pull = require(`${relativePath}/manifest.js`) as { manifest: Manifest };
+
+        if (pull.manifest.standalone) {
+          for (const { pull: command } of standaloneCommandsLoad(
+            pull.manifest,
+            path.basename(relativePath),
+          )) {
+            client.holder.cmds.slashCommands.set(command.name, command);
+          }
+          return true;
+        }
 
         const { command, manifest } = groupCommandLoad(pull.manifest, path.basename(relativePath));
 

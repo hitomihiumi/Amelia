@@ -18,7 +18,7 @@ export interface ModerationContext {
 }
 
 /**
- * Shared entry point for every `/mod` subcommand: resolves the guild context and
+ * Shared entry point for every moderation command (`/warn`, `/ban`...): resolves the guild context and
  * makes sure the caller is allowed to moderate. Replies with an error and
  * returns `null` when the command must not continue.
  */

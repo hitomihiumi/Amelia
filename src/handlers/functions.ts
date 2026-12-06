@@ -289,8 +289,14 @@ export async function extendedPermissionCommand(
   interaction: any,
   lang: string,
   cmd_name: string,
+  category?: string,
 ) {
+  // A command's own entry wins; otherwise the entry of its category (the dashboard configures
+  // categories: "mod", "setting"...) applies to every command in it.
   let perm = await guild.get(`permissions.commands.${cmd_name}`);
+  if (!perm && category && category !== cmd_name) {
+    perm = await guild.get(`permissions.commands.${category}`);
+  }
 
   if (perm) {
     if (perm.roles.length || perm.permission) {

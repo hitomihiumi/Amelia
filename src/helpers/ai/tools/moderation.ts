@@ -14,7 +14,7 @@ import { parseLoose, resolveChannel } from "./spec";
 import type { ModerationAction, ModerationOp, StepResult, ToolContext } from "./types";
 
 /**
- * Moderation for the AI: the same actions as the `/mod` commands, through the same service, so a
+ * Moderation for the AI: the same actions as the moderation commands (`/warn`, `/ban`...), through the same service, so a
  * case, the log entry, the DM and the warn escalation come out exactly as they do for a command.
  * The administrator who asked is the moderator of the case and their place in the role hierarchy
  * is what counts.

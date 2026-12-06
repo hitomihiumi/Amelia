@@ -3,6 +3,13 @@ import { Guild } from "../../helpers";
 import { GuildMember, PermissionsBitField, UserSelectMenuInteraction } from "discord.js";
 import { t } from "../../i18n/helpers";
 import { MessageFlags } from "discord-api-types/v10";
+import { isTempChannelOwner } from "../../helpers/jtcPresets";
+import {
+  readTempMap,
+  transferTempChannel,
+  withJtcLock,
+  writeTempMap,
+} from "../../helpers/jtcState";
 
 module.exports = {
   customId: "I_jtc:owner_select",
@@ -27,22 +34,20 @@ module.exports = {
         flags: MessageFlags.Ephemeral,
       });
 
-    let map = await guild.cache.get("temp.join_to_create.map");
-
-    await channel.permissionOverwrites.delete(interaction.user.id);
-
-    await channel.permissionOverwrites.create(member, {
-      ViewChannel: true,
-      ManageChannels: true,
-      Connect: true,
+    const transferred = await withJtcLock(interaction.guild.id, async () => {
+      const map = await readTempMap(guild);
+      if (!isTempChannelOwner(map, channel.id, interaction.user.id)) return false;
+      await transferTempChannel(map, channel, interaction.user.id, member);
+      await writeTempMap(guild, map);
+      return true;
     });
 
-    map.set(channel.id, {
-      channel: channel.id,
-      owner: member,
-    });
-
-    await guild.cache.set("temp.join_to_create.map", map);
+    if (!transferred) {
+      return interaction.reply({
+        content: t(client, lang, "functions.join_to_create.errors.not_owner"),
+        flags: MessageFlags.Ephemeral,
+      });
+    }
 
     await interaction.reply({
       content: t(client, lang, "functions.join_to_create.msg.owner", `<@${member}>`),

@@ -58,6 +58,12 @@ const guildSchemaMap: Record<string, SchemaField> = {
     prismaType: "String",
     default: '"%{VAR}% channel"',
   },
+  // "return": the owner goes back to the channel they own; "new": they get a new one
+  "utils.join_to_create.mode": {
+    prismaField: "jtcMode",
+    prismaType: "String",
+    default: '"return"',
+  },
 
   // Counter
   "utils.counter.enabled": {

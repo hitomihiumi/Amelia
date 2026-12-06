@@ -86,7 +86,12 @@ export const en: TranslationSchema = {
           category: "Category",
           channel: "Channel",
           default_name: "Default Name",
+          mode: "When the owner rejoins",
         },
+      },
+      modes: {
+        return: "↩️ Back to their channel",
+        new: "🆕 New channel, the old one goes to a member",
       },
       buttons: {
         enable: "Enable",
@@ -94,6 +99,7 @@ export const en: TranslationSchema = {
         setup: "Auto-Setup",
         set_channel: "Set Channel",
         change_name: "Change Name",
+        mode: "Switch mode",
       },
       select_menus: {
         channel: {
@@ -2022,6 +2028,12 @@ export const en: TranslationSchema = {
         set_variable: "Set variable",
         edit_message: "Edit message",
         delete_message: "Delete message",
+        toggle_role: "Toggle role",
+        set_nickname: "Set nickname",
+        add_reaction: "Add reaction",
+        pin_message: "Pin message",
+        wait: "Wait",
+        random: "Random branch",
       },
       trigger_types: {
         button: "Button click",
@@ -2606,7 +2618,7 @@ export const en: TranslationSchema = {
     },
     scan: {
       title: "🛰️ Members checked against the database",
-      empty: "No member is in the database at \"Under watch\" or above.",
+      empty: 'No member is in the database at "Under watch" or above.',
       entry: "• {0} `{1}` — {2} ({3})",
       footer: "Members checked: {0} • found: {1}",
       fetch_failed: "Could not load the member list. Try again later.",
@@ -2725,10 +2737,17 @@ export const en: TranslationSchema = {
     },
     join_to_create: {
       preset: {
-        placeholder: "Select a preset to apply",
+        placeholder: "Presets: apply, save or delete",
         none: "No saved presets",
-        none_description: "Save your current settings with the button below",
-        none_hint: "You have no saved presets yet. Use **Save current settings** to create one (up to {0}).",
+        none_description: "Save your current settings with the option below",
+        none_hint:
+          "You have no saved presets yet. Choose **Save current settings** in this menu to create one (up to {0}).",
+        actions: {
+          save: "Save current settings",
+          save_description: "Save this channel as a preset (up to {0})",
+          delete: "Delete a preset",
+          delete_description: "Remove one of your saved presets",
+        },
         buttons: {
           save: "Save current settings",
           delete: "Delete preset",
@@ -2876,6 +2895,7 @@ export const en: TranslationSchema = {
       },
       msg: {
         owner: "Channel ownership transferred to {0}",
+        auto_owner: "{0} created a new channel, so {1} is now the owner of this one",
         open: "Channel is now open to everyone",
         close: "Channel is now closed",
         show: "Channel is now visible to everyone",
