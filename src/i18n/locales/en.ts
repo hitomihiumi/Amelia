@@ -2028,6 +2028,12 @@ export const en: TranslationSchema = {
         set_variable: "Set variable",
         edit_message: "Edit message",
         delete_message: "Delete message",
+        toggle_role: "Toggle role",
+        set_nickname: "Set nickname",
+        add_reaction: "Add reaction",
+        pin_message: "Pin message",
+        wait: "Wait",
+        random: "Random branch",
       },
       trigger_types: {
         button: "Button click",

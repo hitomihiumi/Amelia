@@ -2025,6 +2025,12 @@ export const ru: TranslationSchema = {
         set_variable: "Установить переменную",
         edit_message: "Редактировать сообщение",
         delete_message: "Удалить сообщение",
+        toggle_role: "Инвертировать роль",
+        set_nickname: "Изменить ник",
+        add_reaction: "Поставить реакцию",
+        pin_message: "Закрепить сообщение",
+        wait: "Подождать",
+        random: "Случайная ветка",
       },
       trigger_types: {
         button: "Нажатие кнопки",

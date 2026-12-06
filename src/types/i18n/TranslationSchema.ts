@@ -1956,6 +1956,12 @@ export interface TranslationSchema {
         set_variable: string;
         edit_message: string;
         delete_message: string;
+        toggle_role: string;
+        set_nickname: string;
+        add_reaction: string;
+        pin_message: string;
+        wait: string;
+        random: string;
       };
       trigger_types: {
         button: string;

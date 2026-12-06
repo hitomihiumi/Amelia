@@ -33,7 +33,14 @@ import { t } from "../../i18n/helpers";
 import { CustomModal } from "./CustomModal";
 import { CustomButton } from "./CustomButton";
 import { CustomSelectMenu } from "./CustomSelectMenu";
-import { continuationTargets } from "./scenarioFlow";
+import { continuationTargets, randomBranchCount } from "./scenarioFlow";
+
+/** Result of one action. `outcome` picks the next step among `step.onOutcome`. */
+interface ActionResult {
+  success: boolean;
+  error?: string;
+  outcome?: string;
+}
 
 interface ExecutionContext {
   client: Client;
@@ -91,6 +98,11 @@ export interface ScenarioRunOptions {
    * and use limits were already charged by the run that showed it, so they are skipped.
    */
   startStepId?: string;
+  /**
+   * With `startStepId`: the run starts from an extra trigger that counts as a new run, so the
+   * cooldown and use limits apply and are charged as for the main trigger.
+   */
+  countsAsRun?: boolean;
 }
 
 interface CooldownEntry {
@@ -137,7 +149,8 @@ export class ScenarioRunner {
     guildWrapper: Guild,
     options: ScenarioRunOptions = {},
   ): Promise<ScenarioRunResult> {
-    const isContinuation = options.startStepId !== undefined;
+    // A continuation (or an extra trigger that does not count) belongs to a run already charged
+    const isContinuation = options.startStepId !== undefined && !options.countsAsRun;
 
     // Check if scenario is enabled
     if (!scenario.enabled) {
@@ -338,11 +351,16 @@ export class ScenarioRunner {
             `[ScenarioRunner] Scenario "${this.scenario.name}" (${this.scenario.id}), step "${currentStep.name ?? currentStep.id}" (${currentStep.action.type}) failed: ${reason}`,
           );
           if (currentStep.stopOnFailure) {
-            return actionResult;
+            return { success: false, error: actionResult.error };
           }
           this.softError ??= reason;
         }
-        nextStepId = currentStep.onSuccess;
+        // A branching action (role toggle, random) continues along the link of its outcome
+        const outcomeStep: string | undefined =
+          actionResult.success && actionResult.outcome !== undefined
+            ? currentStep.onOutcome?.[actionResult.outcome]
+            : undefined;
+        nextStepId = outcomeStep ?? currentStep.onSuccess;
       } else {
         nextStepId = currentStep.onFailure;
         if (!nextStepId && currentStep.stopOnFailure) {
@@ -457,9 +475,7 @@ export class ScenarioRunner {
   /**
    * Execute a scenario action
    */
-  private async executeAction(
-    action: ScenarioAction,
-  ): Promise<{ success: boolean; error?: string }> {
+  private async executeAction(action: ScenarioAction): Promise<ActionResult> {
     try {
       switch (action.type) {
         case "show_modal":
@@ -482,6 +498,18 @@ export class ScenarioRunner {
           return await this.actionEditMessage(action);
         case "delete_message":
           return await this.actionDeleteMessage(action);
+        case "toggle_role":
+          return await this.actionToggleRole(action);
+        case "set_nickname":
+          return await this.actionSetNickname(action);
+        case "add_reaction":
+          return await this.actionAddReaction(action);
+        case "pin_message":
+          return await this.actionPinMessage(action);
+        case "wait":
+          return await this.actionWait(action);
+        case "random":
+          return this.actionRandom(action);
         default:
           return { success: false, error: `Unknown action type: ${action.type}` };
       }
@@ -953,6 +981,152 @@ export class ScenarioRunner {
     }
 
     return { success: true };
+  }
+
+  /**
+   * Give the role when the member does not have it, take it when they do. The outcome ("added" /
+   * "removed") picks the next step, and `{var.role.toggled}` holds it for the messages.
+   */
+  private async actionToggleRole(action: ScenarioAction): Promise<ActionResult> {
+    if (!action.roleId) {
+      return { success: false, error: "Role ID is required" };
+    }
+
+    const member = this.context.interaction.member as GuildMember;
+    if (!member) {
+      return { success: false, error: "Could not resolve member" };
+    }
+
+    const had = member.roles.cache.has(action.roleId);
+    try {
+      if (had) await member.roles.remove(action.roleId);
+      else await member.roles.add(action.roleId);
+    } catch (error: any) {
+      return {
+        success: false,
+        error: `Failed to ${had ? "remove" : "add"} role: ${error.message}`,
+      };
+    }
+
+    const outcome = had ? "removed" : "added";
+    this.setVariable("role.toggled", outcome);
+    this.setVariable("role.mention", `<@&${action.roleId}>`);
+    return { success: true, outcome };
+  }
+
+  /** Change the member's nickname; an empty one resets it to their name. */
+  private async actionSetNickname(action: ScenarioAction): Promise<ActionResult> {
+    const member = this.context.interaction.member as GuildMember;
+    if (!member) {
+      return { success: false, error: "Could not resolve member" };
+    }
+
+    const nickname = action.nickname ? this.substituteVariables(action.nickname).trim() : "";
+    if (nickname.length > 32) {
+      return { success: false, error: "Nicknames can have at most 32 characters" };
+    }
+    if (member.id === member.guild.ownerId) {
+      return { success: false, error: "Discord does not let bots rename the server owner" };
+    }
+
+    try {
+      await member.setNickname(nickname || null, `Scenario "${this.scenario.name}"`);
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: `Failed to set nickname: ${error.message}` };
+    }
+  }
+
+  /** React to the message the button / select menu is on. */
+  private async actionAddReaction(action: ScenarioAction): Promise<ActionResult> {
+    const emoji = ScenarioRunner.parseEmoji(action.emoji);
+    if (!emoji) {
+      return { success: false, error: "Emoji is required" };
+    }
+
+    const interaction = this.context.interaction;
+    if (!("message" in interaction) || !interaction.message) {
+      return { success: false, error: "No message to react to" };
+    }
+
+    try {
+      await interaction.message.react(emoji);
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: `Failed to add reaction: ${error.message}` };
+    }
+  }
+
+  /** `<:name:id>` / `<a:name:id>` → id; a bare id or a unicode emoji is kept as it is. */
+  private static parseEmoji(raw: string | undefined): string | null {
+    const value = raw?.trim();
+    if (!value) return null;
+    const custom = value.match(/^<a?:\w+:(\d+)>$/);
+    return custom ? custom[1] : value;
+  }
+
+  /** Pin (or unpin) the message the button / select menu is on. */
+  private async actionPinMessage(action: ScenarioAction): Promise<ActionResult> {
+    const interaction = this.context.interaction;
+    if (!("message" in interaction) || !interaction.message) {
+      return { success: false, error: "No message to pin" };
+    }
+
+    try {
+      if (action.unpin) await interaction.message.unpin();
+      else await interaction.message.pin();
+      return { success: true };
+    } catch (error: any) {
+      return {
+        success: false,
+        error: `Failed to ${action.unpin ? "unpin" : "pin"} message: ${error.message}`,
+      };
+    }
+  }
+
+  /**
+   * Pause before the next step. Discord wants an answer within 3 seconds, so an unanswered
+   * interaction is acknowledged first; the next replies become follow-ups.
+   */
+  private async actionWait(action: ScenarioAction): Promise<ActionResult> {
+    const seconds = Math.min(
+      SCENARIO_LIMITS.MAX_WAIT_SECONDS,
+      Math.max(0, Number(action.waitSeconds) || 0),
+    );
+    if (seconds <= 0) return { success: true };
+
+    const interaction = this.context.interaction;
+    if (!interaction.replied && !interaction.deferred) {
+      try {
+        if (
+          interaction.isButton() ||
+          interaction.isStringSelectMenu() ||
+          (interaction.isModalSubmit() && interaction.isFromMessage())
+        ) {
+          await interaction.deferUpdate();
+        } else {
+          await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+        }
+      } catch (error) {
+        console.warn("[ScenarioRunner] Could not acknowledge before waiting:", error);
+      }
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    return { success: true };
+  }
+
+  /** Pick one of `branches` outcomes ("1".."n") at random; `{var.random}` holds the pick. */
+  private actionRandom(action: ScenarioAction): ActionResult {
+    const count = randomBranchCount(action);
+    const outcome = String(Math.floor(Math.random() * count) + 1);
+    this.setVariable("random", outcome);
+    return { success: true, outcome };
+  }
+
+  private setVariable(name: string, value: string): void {
+    if (!this.context.variables) this.context.variables = {};
+    this.context.variables[name] = value;
   }
 
   /**

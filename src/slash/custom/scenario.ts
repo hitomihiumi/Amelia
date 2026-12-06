@@ -60,6 +60,7 @@ const ACTION_TYPES: { value: ScenarioActionType; label: string; emoji: string }[
   { value: "show_modal", label: "Show modal", emoji: "📝" },
   { value: "add_role", label: "Add role", emoji: "➕" },
   { value: "remove_role", label: "Remove role", emoji: "➖" },
+  { value: "toggle_role", label: "Toggle role", emoji: "🔁" },
   { value: "create_thread", label: "Create thread", emoji: "🧵" },
   { value: "set_variable", label: "Set variable", emoji: "📦" },
   { value: "edit_message", label: "Edit message", emoji: "✏️" },
@@ -1409,6 +1410,7 @@ async function buildEmbed(
             break;
           case "add_role":
           case "remove_role":
+          case "toggle_role":
             embed.addFields({
               name: t(client, lang, "commands.scenario.embeds.action.fields.role"),
               value: action.roleId ? `<@&${action.roleId}>` : notSet,
@@ -2038,6 +2040,7 @@ async function buildComponents(
           break;
         case "add_role":
         case "remove_role":
+        case "toggle_role":
           actionButtons.push(
             new ButtonBuilder()
               .setCustomId("NI_scenario:action_select_role")

@@ -2,9 +2,12 @@ import {
   ButtonCustom,
   LayoutComponent,
   LayoutCustom,
+  SCENARIO_LIMITS,
   ScenarioAction,
   ScenarioCustom,
+  ScenarioEntryTrigger,
   ScenarioStep,
+  ScenarioTriggerType,
   SelectMenuCustom,
 } from "../../types/helpers";
 
@@ -63,13 +66,68 @@ export function awaitedComponentIds(action: ScenarioAction, library: FlowLibrary
   return [...new Set(ids)].filter((id) => !linkButtons.has(id));
 }
 
-/** Steps that only run as the answer to another step: nothing may fall through into them. */
-export function continuationTargets(scenario: Pick<ScenarioCustom, "steps">): Set<string> {
+/** Number of outcomes of a `random` step, within the limits. */
+export function randomBranchCount(action: Pick<ScenarioAction, "branches">): number {
+  const n = Math.round(Number(action.branches) || SCENARIO_LIMITS.MIN_RANDOM_BRANCHES);
+  return Math.min(
+    SCENARIO_LIMITS.MAX_RANDOM_BRANCHES,
+    Math.max(SCENARIO_LIMITS.MIN_RANDOM_BRANCHES, n),
+  );
+}
+
+/**
+ * The outcomes an action can end with, each linkable to its own next step (`step.onOutcome`).
+ * The dashboard keeps a twin in `scenarioInteractions.ts`.
+ */
+export function actionOutcomes(action: ScenarioAction): string[] {
+  switch (action.type) {
+    case "toggle_role":
+      return ["added", "removed"];
+    case "random":
+      return Array.from({ length: randomBranchCount(action) }, (_, i) => String(i + 1));
+    default:
+      return [];
+  }
+}
+
+/**
+ * Steps that only run when something links to them: the answer to another step, an outcome
+ * branch, the start of an extra trigger. Nothing may fall through into them.
+ */
+export function continuationTargets(
+  scenario: Pick<ScenarioCustom, "steps" | "extraTriggers">,
+): Set<string> {
   const targets = new Set<string>();
   for (const step of scenario.steps) {
     for (const target of Object.values(step.onInteraction ?? {})) targets.add(target);
+    for (const target of Object.values(step.onOutcome ?? {})) targets.add(target);
+  }
+  for (const trigger of scenario.extraTriggers ?? []) {
+    if (trigger.stepId) targets.add(trigger.stepId);
   }
   return targets;
+}
+
+export interface FoundEntry {
+  scenario: ScenarioCustom;
+  trigger: ScenarioEntryTrigger;
+}
+
+/** The first enabled scenario with an extra trigger on this component, and that trigger. */
+export function findEntryTrigger(
+  scenarios: ScenarioCustom[] | undefined,
+  type: ScenarioTriggerType,
+  componentId: string,
+): FoundEntry | undefined {
+  for (const scenario of scenarios ?? []) {
+    if (!scenario.enabled) continue;
+    for (const trigger of scenario.extraTriggers ?? []) {
+      if (trigger.type !== type || trigger.componentId !== componentId) continue;
+      if (!scenario.steps?.some((s) => s.id === trigger.stepId)) continue;
+      return { scenario, trigger };
+    }
+  }
+  return undefined;
 }
 
 export interface FoundContinuation {

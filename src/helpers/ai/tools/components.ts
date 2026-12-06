@@ -16,6 +16,7 @@ import {
   type ModalCustom,
   SCENARIO_LIMITS,
   type ScenarioCustom,
+  type ScenarioEntryTrigger,
   type SelectMenuCustom,
 } from "../../../types/helpers";
 import { generateID } from "../../../handlers/functions";
@@ -23,7 +24,7 @@ import { CustomButton } from "../../custom/CustomButton";
 import { CustomEmbed } from "../../custom/CustomEmbed";
 import { buildLayoutPayload } from "../../custom/CustomLayout";
 import { CustomSelectMenu } from "../../custom/CustomSelectMenu";
-import { awaitedComponentIds } from "../../custom/scenarioFlow";
+import { actionOutcomes, awaitedComponentIds } from "../../custom/scenarioFlow";
 import { parseLoose, resolveChannel, resolveRole } from "./spec";
 import type { ComponentKind, GuildStore, SendOp, StepResult, ToolContext } from "./types";
 
@@ -80,7 +81,7 @@ export const COMPONENT_KINDS: Record<ComponentKind, KindInfo> = {
     path: "utils.components.scenarios",
     token: "scenario",
     max: SCENARIO_LIMITS.MAX_SCENARIOS_PER_GUILD,
-    schema: `{name, description?, enabled bool, trigger: {type button|select_menu|modal_submit, componentId} | null, steps: [{id, name?, action, conditions? [condition], conditionLogic? and|or, onSuccess? stepId, onFailure? stepId, stopOnFailure? bool, onInteraction? {componentId: stepId}}] (1..${SCENARIO_LIMITS.MAX_STEPS_PER_SCENARIO}), cooldown? seconds, maxExecutionsPerUser?, executionPeriod? seconds, allowedRoles? [roleId], deniedRoles? [roleId], allowedChannels? [channelId], variables? {name: text}}.
+    schema: `{name, description?, enabled bool, trigger: {type button|select_menu|modal_submit, componentId} | null, extraTriggers? [{type button|select_menu|modal_submit, componentId, stepId, countsAsRun? bool}] (0..${SCENARIO_LIMITS.MAX_EXTRA_TRIGGERS}), steps: [{id, name?, action, conditions? [condition], conditionLogic? and|or, onSuccess? stepId, onFailure? stepId, stopOnFailure? bool, onInteraction? {componentId: stepId}, onOutcome? {outcome: stepId}}] (1..${SCENARIO_LIMITS.MAX_STEPS_PER_SCENARIO}), cooldown? seconds, maxExecutionsPerUser?, executionPeriod? seconds, allowedRoles? [roleId], deniedRoles? [roleId], allowedChannels? [channelId], variables? {name: text}}.
 Steps run in order; give each a short unique id. action is one of:
  {type: "reply"|"send_message"|"edit_message", content?, embeds? [embedId], buttons? [buttonId], selectMenus? [menuId], layoutId?, channelId? (send_message only, default the same channel), ephemeral? (reply)}
  {type: "send_dm", content?, embeds? [embedId]}
@@ -89,7 +90,14 @@ Steps run in order; give each a short unique id. action is one of:
  {type: "create_thread", threadName, autoArchiveDuration? 60|1440|4320|10080}
  {type: "set_variable", variableName, variableValue}
  {type: "delete_message", deleteOriginal? bool, deleteDelay? ms}
+ {type: "toggle_role", roleId}  gives the role when the member lacks it, takes it otherwise; outcomes "added" / "removed", {var.role.toggled}
+ {type: "set_nickname", nickname? ≤32 (empty resets)}
+ {type: "add_reaction", emoji}  on the message the button / menu is on
+ {type: "pin_message", unpin? bool}  the message the button / menu is on
+ {type: "wait", waitSeconds 1..${SCENARIO_LIMITS.MAX_WAIT_SECONDS}}
+ {type: "random", branches ${SCENARIO_LIMITS.MIN_RANDOM_BRANCHES}..${SCENARIO_LIMITS.MAX_RANDOM_BRANCHES}}  outcomes "1".."branches", {var.random}
 condition: {type user|input|variable|role|channel|selected, field? (input: answer index "0"; variable: its name), operator equals|not_equals|contains|not_contains|starts_with|ends_with|greater_than|less_than|has_role|not_has_role|in_channel|not_in_channel|is_empty|is_not_empty, value}
+onOutcome sends each outcome of a branching step (toggle_role, random) to its own step; an outcome without a link goes to onSuccess. extraTriggers let more components start the same scenario, each at its own step (a button and a modal shown elsewhere, two buttons...); countsAsRun applies the cooldown and limits to those runs too. Once a scenario uses onInteraction, onOutcome or extraTriggers, steps no longer fall through in order: link every step.
 onInteraction continues the scenario when the member answers a modal or presses a button/menu that this step showed (also one inside the layout the step sends); one component can continue only one step of one scenario. A message step can send a Components V2 layout with layoutId instead of content/embeds/buttons/selectMenus.
 Build order: create the embeds, buttons, menus, modals and layouts first; a scenario may use ids created earlier in the same turn. A trigger needs a button, select menu or modal; give a posted message its buttons with message_send.
 Extra placeholders: {input.0} {input.0.label} {selected.value} {selected.label} {var.<name>}. ${PLACEHOLDERS}`,
@@ -414,6 +422,12 @@ const ACTION_TYPES = new Set([
   "edit_message",
   "delete_message",
   "reply",
+  "toggle_role",
+  "set_nickname",
+  "add_reaction",
+  "pin_message",
+  "wait",
+  "random",
 ]);
 const MESSAGE_ACTIONS = new Set(["send_message", "send_embed", "reply", "edit_message", "send_dm"]);
 const CONDITION_TYPES = new Set(["user", "input", "variable", "role", "channel", "selected"]);
@@ -713,7 +727,32 @@ async function checkScenario(
         if (found.ok) action.channelId = found.item.id;
         else errors.push(`${where}.channelId: ${found.error}`);
       }
-    } else if (type === "add_role" || type === "remove_role") {
+    } else if (type === "set_nickname") {
+      action.nickname = str(source.nickname) ?? "";
+      if (String(action.nickname).length > 32)
+        errors.push(`${where}.nickname: at most 32 characters`);
+    } else if (type === "add_reaction") {
+      action.emoji = str(source.emoji);
+      if (!action.emoji) errors.push(`${where}: add_reaction needs emoji`);
+    } else if (type === "pin_message") {
+      action.unpin = flag(source.unpin) ?? false;
+    } else if (type === "wait") {
+      const seconds = num(source.waitSeconds);
+      if (seconds == null || seconds < 1 || seconds > SCENARIO_LIMITS.MAX_WAIT_SECONDS) {
+        errors.push(`${where}.waitSeconds: 1 to ${SCENARIO_LIMITS.MAX_WAIT_SECONDS}`);
+      } else action.waitSeconds = Math.round(seconds);
+    } else if (type === "random") {
+      const branches = num(source.branches);
+      if (
+        branches == null ||
+        branches < SCENARIO_LIMITS.MIN_RANDOM_BRANCHES ||
+        branches > SCENARIO_LIMITS.MAX_RANDOM_BRANCHES
+      ) {
+        errors.push(
+          `${where}.branches: ${SCENARIO_LIMITS.MIN_RANDOM_BRANCHES} to ${SCENARIO_LIMITS.MAX_RANDOM_BRANCHES}`,
+        );
+      } else action.branches = Math.round(branches);
+    } else if (type === "add_role" || type === "remove_role" || type === "toggle_role") {
       const found = resolveRole(ctx.discordGuild, source.roleId);
       if (found.ok) action.roleId = found.item.id;
       else errors.push(`${where}.roleId: ${found.error}`);
@@ -798,6 +837,10 @@ async function checkScenario(
         !Array.isArray(step.onInteraction)
           ? (step.onInteraction as Record<string, string>)
           : undefined,
+      onOutcome:
+        step?.onOutcome && typeof step.onOutcome === "object" && !Array.isArray(step.onOutcome)
+          ? (step.onOutcome as Record<string, string>)
+          : undefined,
     });
   });
 
@@ -848,6 +891,55 @@ async function checkScenario(
         );
       }
     }
+    const outcomes = new Set(actionOutcomes(step.action as any));
+    for (const [outcome, target] of Object.entries(step.onOutcome ?? {})) {
+      if (!outcomes.has(outcome)) {
+        errors.push(
+          `${where}.onOutcome: "${outcome}" is not an outcome of ${String((step.action as any).type)}${outcomes.size ? ` (${[...outcomes].join(", ")})` : ""}`,
+        );
+      }
+      if (typeof target !== "string" || !stepIds.has(target)) {
+        errors.push(`${where}.onOutcome: there is no step "${String(target)}"`);
+      } else if (target === step.id) {
+        errors.push(`${where}.onOutcome: a step cannot point at itself`);
+      }
+    }
+  });
+
+  const extraTriggers: ScenarioEntryTrigger[] = [];
+  const rawExtra: any[] = Array.isArray(raw.extraTriggers) ? raw.extraTriggers : [];
+  if (rawExtra.length > SCENARIO_LIMITS.MAX_EXTRA_TRIGGERS) {
+    errors.push(`extraTriggers: at most ${SCENARIO_LIMITS.MAX_EXTRA_TRIGGERS}`);
+  }
+  const usedTriggers = new Set(trigger ? [`${trigger.type}:${trigger.componentId}`] : []);
+  rawExtra.forEach((entry, index) => {
+    const where = `extraTriggers[${index}]`;
+    const kind = TRIGGER_KIND[String(entry?.type)];
+    const componentId = str(entry?.componentId);
+    const stepId = str(entry?.stepId);
+    if (!kind) return void errors.push(`${where}.type: button, select_menu or modal_submit`);
+    if (!componentId) return void errors.push(`${where}.componentId is required`);
+    known(
+      ids[kind as "button" | "select_menu" | "modal"],
+      componentId,
+      `${where}.componentId`,
+      kind,
+    );
+    if (!stepId || !stepIds.has(stepId)) {
+      errors.push(`${where}.stepId: there is no step "${stepId ?? ""}"`);
+    }
+    const key = `${entry.type}:${componentId}`;
+    if (usedTriggers.has(key)) errors.push(`${where}: this component already starts this scenario`);
+    usedTriggers.add(key);
+    extraTriggers.push(
+      compact({
+        id: str(entry?.id) ?? generateID(guildId, "trigger"),
+        type: entry.type,
+        componentId,
+        stepId: stepId ?? "",
+        countsAsRun: flag(entry?.countsAsRun),
+      }) as ScenarioEntryTrigger,
+    );
   });
 
   const variables: Record<string, string> = {};
@@ -876,6 +968,7 @@ async function checkScenario(
     description: str(raw.description)?.slice(0, 500),
     enabled: flag(raw.enabled) ?? true,
     trigger,
+    extraTriggers: extraTriggers.length > 0 ? extraTriggers : undefined,
     variables: Object.keys(variables).length > 0 ? variables : undefined,
     steps,
     maxExecutionsPerUser: num(raw.maxExecutionsPerUser),

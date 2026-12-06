@@ -2032,6 +2032,12 @@ export const uk: TranslationSchema = {
         set_variable: "Встановити змінну",
         edit_message: "Редагувати повідомлення",
         delete_message: "Видалити повідомлення",
+        toggle_role: "Інвертувати роль",
+        set_nickname: "Змінити нік",
+        add_reaction: "Поставити реакцію",
+        pin_message: "Закріпити повідомлення",
+        wait: "Зачекати",
+        random: "Випадкова гілка",
       },
       trigger_types: {
         button: "Натискання кнопки",
