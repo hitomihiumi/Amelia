@@ -41,9 +41,10 @@ was changed from Moderate Members.
 
 Using a command requires being a moderator (a role from `moderation.moderation_roles`, Moderate
 Members, Administrator or the owner) or, from the command's own settings, holding its required
-permission or one of its allowed roles. Global slash commands carry the defaults from the code:
-Discord hides a command from members without that permission until the server opens it in
-Server Settings → Integrations.
+permission or one of its allowed roles. Slash commands are registered on every server separately
+(`src/handlers/commandSync.ts`), each with the permission that server requires: Discord hides a
+command from members without it. The dashboard updates the registered commands when it saves, the
+bot when it starts, joins a server or `/permissions` changes a command.
 
 | Command | Description |
 | --- | --- |

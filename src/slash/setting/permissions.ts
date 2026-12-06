@@ -28,6 +28,7 @@ import { Guild } from "../../helpers";
 import { CommandPermission } from "../../types/helpers";
 import { translatePermission } from "../../handlers/functions";
 import { t } from "../../i18n/helpers";
+import { syncGuildCommandsSoon } from "../../handlers/commandSync";
 
 const defaultPermissions = [
   PermissionsBitField.Flags.Administrator,
@@ -640,6 +641,8 @@ const mostUsedQueries = {
     commandName: string,
     commandPermissions: CommandPermission,
   ) => {
-    return await guild.set(`permissions.commands.${commandName}`, commandPermissions);
+    await guild.set(`permissions.commands.${commandName}`, commandPermissions);
+    // The required permission is part of the command registered on the server
+    syncGuildCommandsSoon(guild.client, guild.guild.id);
   },
 };
