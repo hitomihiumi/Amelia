@@ -3,20 +3,22 @@ import {
   AI_MAX_OUTPUT_TOKENS_CODE,
   AI_MAX_OUTPUT_TOKENS_TOOLS,
   AI_MAX_TOOL_ROUNDS,
-  modelOrder,
-  type AiModel,
+  AI_MODEL,
+  AI_REASONING_TOOLS,
 } from "./config";
 import { type CodeFile, formatCodeFiles } from "./files";
 import {
-  GeminiError,
+  AiError,
   generate,
   modelTakesTools,
   type AiImage,
   type GenerateOptions,
   type ToolExchange,
-} from "./gemini";
+} from "./openai";
 import { sanitizeReply } from "./format";
 import { getAiConfig, hasAiAccess } from "./globalConfig";
+import { type Escalation, recordEpisode } from "./grudge";
+import { applyMood, getMood, type MoodEvent } from "./mood";
 import { forgetFact, recall, rememberFact, type Recalled } from "./longTerm";
 import { extractMarkers } from "./memoryText";
 import {
@@ -57,7 +59,7 @@ export interface AiChatRequest {
   filesOff?: number;
   /** Language code of the server. */
   lang: string;
-  settings: Pick<AiSettings, "model" | "persona" | "limits" | "options">;
+  settings: Pick<AiSettings, "limits" | "options">;
   /**
    * Tools to act on the server with. Only given when the member is an administrator; the caller
    * is the one who knows. Left out, the AI only chats.
@@ -70,9 +72,12 @@ export type AiChatResult =
       ok: true;
       /** The answer. It can be empty when there is a plan to show instead. */
       text: string;
-      model: AiModel;
       /** Notes about the member that were stored or updated by this answer. */
       remembered: number;
+      /** What the answer did to the bot's mood toward the member. */
+      mood: MoodEvent;
+      /** Where repeated rudeness led, when this answer made the bot stop answering the member. */
+      escalation: Escalation;
       /** Changes the AI prepared with its tools. They wait for the administrator to confirm them. */
       plan: Plan | null;
     }
@@ -82,9 +87,9 @@ export type AiChatResult =
   | { ok: false; reason: "busy" }
   /** A limit of the member or the server is spent. */
   | { ok: false; reason: "rate_limited"; refusal: LimitRefusal }
-  /** The key's quota is spent on every model this server may use. */
+  /** The key's quota is spent. */
   | { ok: false; reason: "quota" }
-  /** Every model failed or the model refused to answer. */
+  /** The model failed or refused to answer. */
   | { ok: false; reason: "unavailable" | "blocked" | "error" };
 
 /** What to tell the model about pictures and files that are, or are not, part of the message. */
@@ -174,8 +179,7 @@ function memoryOf(text: string, plan: Plan | null): string {
 }
 
 /**
- * One AI exchange, start to finish: limits, model choice with fallback, the call
- * and the conversation memory. Both the message handler and `/ai ask` go through it.
+ * One AI exchange, start to finish: limits, the call, the bot's mood and the conversation memory. Both the message handler and `/ai ask` go through it.
  */
 export async function chat(request: AiChatRequest): Promise<AiChatResult> {
   const { guildId, userId, channelId, settings } = request;
@@ -196,6 +200,9 @@ export async function chat(request: AiChatRequest): Promise<AiChatResult> {
       images: imagesOn,
       code: codeOn,
     } = settings.options;
+
+    const moods = settings.options.moods;
+    const mood = moods ? await getMood(guildId, userId) : null;
 
     const recent = shortTerm ? await loadMemory(channelId) : [];
 
@@ -218,7 +225,8 @@ export async function chat(request: AiChatRequest): Promise<AiChatResult> {
         guildName: request.guildName,
         channelName: request.channelName,
         languageName: languageName(request.lang),
-        serverPersona: settings.persona,
+        moods,
+        hurt: mood?.level === "hurt" ? { offences: mood.offences } : null,
         longTermMemory: longTerm,
         recalled,
         speakerName: request.userName,
@@ -239,143 +247,162 @@ export async function chat(request: AiChatRequest): Promise<AiChatResult> {
           .join("\n\n"),
       },
     ];
+    // Reviewing code and calling tools take more thought than chatting does.
     const baseOptions: GenerateOptions =
-      files.length > 0 ? { maxOutputTokens: AI_MAX_OUTPUT_TOKENS_CODE } : {};
+      files.length > 0
+        ? { maxOutputTokens: AI_MAX_OUTPUT_TOKENS_CODE, reasoning: AI_REASONING_TOOLS }
+        : {};
     const toolOptions: GenerateOptions = {
       maxOutputTokens: Math.max(AI_MAX_OUTPUT_TOKENS_TOOLS, baseOptions.maxOutputTokens ?? 0),
-      // Calls have to be exact; the chat around them can stay lively.
-      temperature: 0.6,
+      reasoning: AI_REASONING_TOOLS,
     };
 
-    let failure: "quota" | "unavailable" = "quota";
-    let reachedModel = false;
+    let slot = await takeModelSlot();
+    if (!slot) {
+      // Nothing was answered: the member's request does not count against them.
+      await taken.slot.refund();
+      return { ok: false, reason: "quota" };
+    }
 
-    for (const model of modelOrder(settings.model)) {
-      let slot = await takeModelSlot(model.key);
-      if (!slot) continue;
+    let session = runtime && modelTakesTools(AI_MODEL) ? runtime.start() : null;
+    const exchanges: ToolExchange[] = [];
+    let answer = "";
+    // The model could not finish (no quota left for another round): show what it queued so far.
+    let cutShort = false;
+    let reached = false;
 
-      // Every model starts with a clean plan: what an earlier one queued is not carried over.
-      let session = runtime && modelTakesTools(model) ? runtime.start() : null;
-      const exchanges: ToolExchange[] = [];
-      let answer = "";
-      // The model could not finish (no quota left for another round): show what it queued so far.
-      let cutShort = false;
+    try {
+      for (let round = 1; ; round++) {
+        const result = await generate(
+          AI_MODEL,
+          promptFor(session !== null),
+          turnsFor(session !== null),
+          session ? { ...toolOptions, tools: session.declarations, exchanges } : baseOptions,
+        );
+        reached = true;
+        await recordTokens(result.totalTokens);
 
-      try {
-        for (let round = 1; ; round++) {
-          const result = await generate(
-            model,
-            promptFor(session !== null),
-            turnsFor(session !== null),
-            session ? { ...toolOptions, tools: session.declarations, exchanges } : baseOptions,
-          );
-          reachedModel = true;
-          await recordTokens(model.key, result.totalTokens);
-
-          if (session && result.toolsDropped) {
-            // The model turned out not to take tools, and answered a prompt that promised them.
-            // Ask again as plain chat, so it does not claim to have prepared anything.
-            session = null;
-            exchanges.length = 0;
-            slot = await takeModelSlot(model.key);
-            if (!slot) {
-              cutShort = true;
-              break;
-            }
-            continue;
-          }
-
-          answer = result.text;
-          if (!session || result.calls.length === 0) break;
-
-          const responses: ToolExchange["responses"] = [];
-          for (const [index, call] of result.calls.entries()) {
-            responses.push({
-              call,
-              response:
-                index < MAX_CALLS_PER_ROUND
-                  ? await session.execute(call)
-                  : { error: "too many calls at once, send the rest in the next step" },
-            });
-          }
-          exchanges.push({ modelContent: result.modelContent, responses });
-
-          if (round >= AI_MAX_TOOL_ROUNDS) {
-            cutShort = true;
-            break;
-          }
-          // Every round is a request of its own against the quota of the key.
-          slot = await takeModelSlot(model.key);
+        if (session && result.toolsDropped) {
+          // The model turned out not to take tools, and answered a prompt that promised them.
+          // Ask again as plain chat, so it does not claim to have prepared anything.
+          session = null;
+          exchanges.length = 0;
+          slot = await takeModelSlot();
           if (!slot) {
             cutShort = true;
             break;
           }
-        }
-
-        const plan = session ? await session.plan() : null;
-        // The markers are taken out of every answer, whether or not this server keeps notes.
-        const markers = extractMarkers(answer);
-        const text = sanitizeReply(markers.text);
-
-        if (!text && !plan) {
-          if (!cutShort) return { ok: false, reason: "blocked" };
-          // This model ran out of quota or rounds with nothing to show: the next one may manage.
-          failure = "quota";
           continue;
         }
 
-        const remembered = longTerm
-          ? await applyNotes(guildId, userId, markers.remember, markers.forget)
-          : 0;
-        if (shortTerm) await remember(channelId, userMessage, memoryOf(text, plan));
-        return { ok: true, text, model, remembered, plan };
-      } catch (error) {
-        if (!(error instanceof GeminiError)) {
-          console.error("[AI] Unexpected error:".red, error);
-          await slot?.refund();
-          return { ok: false, reason: "error" };
+        answer = result.text;
+        if (!session || result.calls.length === 0) break;
+
+        const responses: ToolExchange["responses"] = [];
+        for (const [index, call] of result.calls.entries()) {
+          responses.push({
+            call,
+            response:
+              index < MAX_CALLS_PER_ROUND
+                ? await session.execute(call)
+                : { error: "too many calls at once, send the rest in the next step" },
+          });
         }
+        exchanges.push({ modelContent: result.modelContent, responses });
 
-        const { failure: cause } = error;
-
-        // A later round failed, but the earlier ones already queued something worth showing.
-        const plan = session && exchanges.length > 0 ? await session.plan() : null;
-        if (plan && cause.kind !== "fatal") {
-          if (cause.kind === "quota") await coolDownModel(model.key, cause.retryAfter);
-          if (shortTerm) await remember(channelId, userMessage, memoryOf("", plan));
-          return { ok: true, text: "", model, remembered: 0, plan };
+        if (round >= AI_MAX_TOOL_ROUNDS) {
+          cutShort = true;
+          break;
         }
-
-        if (cause.kind === "quota") {
-          // The key's real limit is lower than the bot's own ceiling: stop using the model for a while.
-          await coolDownModel(model.key, cause.retryAfter);
-          console.warn(
-            `[AI] ${model.id} is out of quota, cooling down ${cause.retryAfter}s`.yellow,
-          );
-          failure = "quota";
-          continue;
+        // Every round is a request of its own against the quota of the key.
+        slot = await takeModelSlot();
+        if (!slot) {
+          cutShort = true;
+          break;
         }
+      }
 
-        if (cause.kind === "unavailable") {
-          // The slot stays used: a timeout or a 5xx may still have counted at Google, and the
-          // per-minute limit of the key is a hard one.
-          console.warn(`[AI] ${model.id} is unavailable (status ${cause.status})`.yellow);
-          failure = "unavailable";
-          continue;
-        }
+      const plan = session ? await session.plan() : null;
+      // The markers are taken out of every answer, whether or not this server keeps notes or moods.
+      const markers = extractMarkers(answer);
+      const text = sanitizeReply(markers.text);
 
-        reachedModel = true;
-        if (cause.kind === "blocked") return { ok: false, reason: "blocked" };
+      if (!text && !plan) {
+        if (!cutShort) return { ok: false, reason: "blocked" };
+        // The quota ran out with nothing to show.
+        if (!reached) await taken.slot.refund();
+        return { ok: false, reason: "quota" };
+      }
 
-        console.error(`[AI] ${model.id} request rejected (${cause.status}): ${cause.message}`.red);
+      const remembered = longTerm
+        ? await applyNotes(guildId, userId, markers.remember, markers.forget)
+        : 0;
+      const { event, escalation } = moods
+        ? await applyMoodChange(guildId, userId, markers)
+        : { event: "none" as const, escalation: "none" as const };
+      if (shortTerm) await remember(channelId, userMessage, memoryOf(text, plan));
+      return { ok: true, text, remembered, mood: event, escalation, plan };
+    } catch (error) {
+      if (!(error instanceof AiError)) {
+        console.error("[AI] Unexpected error:".red, error);
+        await slot?.refund();
         return { ok: false, reason: "error" };
       }
-    }
 
-    // Nothing was answered: the member's request does not count against them.
-    if (!reachedModel) await taken.slot.refund();
-    return { ok: false, reason: failure };
+      const { failure: cause } = error;
+
+      // A later round failed, but the earlier ones already queued something worth showing.
+      const plan = session && exchanges.length > 0 ? await session.plan() : null;
+      if (plan && cause.kind !== "fatal") {
+        if (cause.kind === "quota") await coolDownModel(cause.retryAfter);
+        if (shortTerm) await remember(channelId, userMessage, memoryOf("", plan));
+        return { ok: true, text: "", remembered: 0, mood: "none", escalation: "none", plan };
+      }
+
+      if (cause.kind === "quota") {
+        // The key's real limit is lower than the bot's own ceiling: stop sending for a while.
+        await coolDownModel(cause.retryAfter);
+        console.warn(
+          `[AI] ${AI_MODEL.id} is out of quota, cooling down ${cause.retryAfter}s`.yellow,
+        );
+        await taken.slot.refund();
+        return { ok: false, reason: "quota" };
+      }
+
+      if (cause.kind === "unavailable") {
+        // The slot stays used: a timeout or a 5xx may still have counted at the API, and the
+        // per-minute limit of the key is a hard one. The member gets their request back.
+        console.warn(`[AI] ${AI_MODEL.id} is unavailable (status ${cause.status})`.yellow);
+        await taken.slot.refund();
+        return { ok: false, reason: "unavailable" };
+      }
+
+      if (cause.kind === "blocked") return { ok: false, reason: "blocked" };
+
+      console.error(`[AI] ${AI_MODEL.id} request rejected (${cause.status}): ${cause.message}`.red);
+      return { ok: false, reason: "error" };
+    }
   } finally {
     await unlockUser(guildId, userId);
+  }
+}
+
+/**
+ * What the model reported about the member's behaviour, turned into the bot's mood. When this is
+ * the answer after which she stops talking to them, it is also written down, and that may lead to
+ * a general ignore or the blacklist. A failure here never costs the answer.
+ */
+async function applyMoodChange(
+  guildId: string,
+  userId: string,
+  markers: { offended: boolean; forgive: boolean },
+): Promise<{ event: MoodEvent; escalation: Escalation }> {
+  try {
+    const change = await applyMood(guildId, userId, markers);
+    const escalation = change.event === "ignore" ? await recordEpisode(userId, guildId) : "none";
+    return { event: change.event, escalation };
+  } catch (error) {
+    console.error("[AI] Could not update the mood:".red, error);
+    return { event: "none", escalation: "none" };
   }
 }

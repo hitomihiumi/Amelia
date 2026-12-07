@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { AiImage } from "./gemini";
+import type { AiImage } from "./openai";
 
 /**
  * Pictures for the model. Only attachments of the message itself are used, downloaded from

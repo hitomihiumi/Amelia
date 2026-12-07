@@ -10,7 +10,9 @@ import { t } from "../../i18n/helpers";
 import {
   answerText,
   chat,
+  checkAccess,
   createToolRuntime,
+  describeDenial,
   describeFailure,
   hasAiAccess,
   isAiConfigured,
@@ -96,11 +98,21 @@ module.exports = {
       return refuse("ai.channel_ignored");
     }
 
-    await interaction.deferReply();
-
     const member =
       interaction.guild.members.cache.get(interaction.user.id) ??
       (await interaction.guild.members.fetch(interaction.user.id).catch(() => null));
+
+    // Who is let in: the blacklist, the roles of the server, and whether she is talking to them.
+    // Unlike in chat, the command says why, and only to the member.
+    const denial = member ? await checkAccess(member, settings) : null;
+    if (denial) {
+      return interaction.reply({
+        content: describeDenial(client, lang, denial),
+        flags: MessageFlagsBitField.Flags.Ephemeral,
+      });
+    }
+
+    await interaction.deferReply();
 
     // As in chat: an administrator may ask for changes, which then wait for their confirmation.
     const tools =

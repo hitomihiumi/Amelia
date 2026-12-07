@@ -17,7 +17,7 @@ import { ENV_QUOTA } from "./config";
 const CACHE_MS = 30_000;
 
 const ENV_CONFIG: AiGlobalConfig = {
-  quota: { "31b": { ...ENV_QUOTA }, "26b": { ...ENV_QUOTA } },
+  quota: { ...ENV_QUOTA },
   caps: { ...DEFAULT_AI_CAPS },
 };
 

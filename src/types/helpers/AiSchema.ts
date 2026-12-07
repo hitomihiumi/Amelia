@@ -5,19 +5,6 @@
  * (`src/lib/db/types/Ai.ts`) — keep both copies in sync.
  */
 
-/**
- * Which Gemma 4 model answers: `auto` prefers the 31B model and falls back to the
- * 26B one when the first is out of quota or unavailable.
- */
-export type AiModelChoice = "auto" | "31b" | "26b";
-
-export const AI_MODEL_CHOICES: AiModelChoice[] = ["auto", "31b", "26b"];
-
-/** The models behind the choices above. */
-export type AiModelKey = "31b" | "26b";
-
-export const AI_MODEL_KEYS: AiModelKey[] = ["31b", "26b"];
-
 export interface AiLimits {
   /** Messages one member can send to the AI per minute. */
   user_per_minute: number;
@@ -42,6 +29,11 @@ export interface AiOptions {
    * components. Nothing is applied before that administrator confirms it with a button.
    */
   actions: boolean;
+  /**
+   * Let the bot take offence at members who are rude to it, and stop answering them for a while.
+   * Off, it answers everyone the same way and records nothing.
+   */
+  moods: boolean;
 }
 
 export const DEFAULT_AI_OPTIONS: AiOptions = {
@@ -50,6 +42,7 @@ export const DEFAULT_AI_OPTIONS: AiOptions = {
   images: true,
   code: true,
   actions: true,
+  moods: true,
 };
 
 /** Read stored options, with anything missing or not a boolean taken from the defaults. */
@@ -63,6 +56,7 @@ export function normalizeAiOptions(raw: unknown): AiOptions {
     images: pick("images"),
     code: pick("code"),
     actions: pick("actions"),
+    moods: pick("moods"),
   };
 }
 
@@ -77,14 +71,16 @@ export interface AiSettings {
   channels: string[];
   /** Channels the bot never answers in. */
   ignore_channels: string[];
-  model: AiModelChoice;
-  /** Extra instructions of the server, appended to the bot's own personality. */
-  persona: string | null;
+  /** Roles that may talk to the AI. Empty means everyone. Administrators always may. */
+  roles_allow: string[];
+  /** Roles that may not talk to the AI. Stronger than `roles_allow`; administrators are exempt. */
+  roles_deny: string[];
   limits: AiLimits;
   options: AiOptions;
 }
 
-export const AI_PERSONA_MAX_LENGTH = 1500;
+/** Most roles in each of the two role lists. */
+export const AI_MAX_ROLES = 25;
 
 export const DEFAULT_AI_LIMITS: AiLimits = {
   user_per_minute: 3,
@@ -96,8 +92,8 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   enabled: false,
   channels: [],
   ignore_channels: [],
-  model: "auto",
-  persona: null,
+  roles_allow: [],
+  roles_deny: [],
   limits: DEFAULT_AI_LIMITS,
   options: DEFAULT_AI_OPTIONS,
 };
@@ -130,7 +126,7 @@ export function isPremiumActive(
 
 // ── Global configuration (admin panel) ──────────────────────────────────────────
 
-/** What the API key allows one model to do, as the bot is told to stay within. */
+/** What the API key allows the model to do, as the bot is told to stay within. */
 export interface AiModelQuota {
   /** Requests per minute. */
   rpm: number;
@@ -142,16 +138,20 @@ export interface AiModelQuota {
 
 /**
  * Set by the bot's administrators and shared by every server:
- * the quota of the API key per model, and the highest limits a server may give itself.
+ * the quota of the API key, and the highest limits a server may give itself.
  */
 export interface AiGlobalConfig {
-  quota: Record<AiModelKey, AiModelQuota>;
+  quota: AiModelQuota;
   /** Ceiling for the limits a server sets for itself. */
   caps: AiLimits;
 }
 
-/** Both models of the free key allow 14,400 requests a day and 10 a minute. */
-export const DEFAULT_AI_QUOTA: AiModelQuota = { rpm: 10, rpd: 14400, tpm: 15000 };
+/**
+ * The bot's own ceiling, kept under what the OpenAI key allows (the Build tier gives
+ * gpt-6-luna 5,000 requests and 2,000,000 tokens a minute). There is no daily limit on the key,
+ * so the daily number is only the highest the admin panel accepts.
+ */
+export const DEFAULT_AI_QUOTA: AiModelQuota = { rpm: 1000, rpd: 10000000, tpm: 1000000 };
 
 export const DEFAULT_AI_CAPS: AiLimits = {
   user_per_minute: 20,
@@ -160,7 +160,7 @@ export const DEFAULT_AI_CAPS: AiLimits = {
 };
 
 export const DEFAULT_AI_GLOBAL_CONFIG: AiGlobalConfig = {
-  quota: { "31b": { ...DEFAULT_AI_QUOTA }, "26b": { ...DEFAULT_AI_QUOTA } },
+  quota: { ...DEFAULT_AI_QUOTA },
   caps: { ...DEFAULT_AI_CAPS },
 };
 
@@ -198,7 +198,8 @@ export function clampLimits(limits: AiLimits, caps: AiLimits): AiLimits {
 
 /**
  * Read a stored global configuration, filling in whatever is missing or out of range
- * with `fallback` (the environment's numbers, or the defaults).
+ * with `fallback` (the environment's numbers, or the defaults). A quota saved for an earlier
+ * model, with one entry per model, is not a quota for this one and is ignored.
  */
 export function normalizeGlobalConfig(
   raw: { quota?: unknown; caps?: unknown } | null | undefined,
@@ -221,16 +222,8 @@ export function normalizeGlobalConfig(
     return out;
   };
 
-  const quota = (raw?.quota && typeof raw.quota === "object" ? raw.quota : {}) as Record<
-    string,
-    unknown
-  >;
-
   return {
-    quota: {
-      "31b": pick(quota["31b"], fallback.quota["31b"], AI_QUOTA_BOUNDS),
-      "26b": pick(quota["26b"], fallback.quota["26b"], AI_QUOTA_BOUNDS),
-    },
+    quota: pick(raw?.quota, fallback.quota, AI_QUOTA_BOUNDS),
     caps: pick(raw?.caps, fallback.caps, AI_CAP_BOUNDS),
   };
 }

@@ -10,18 +10,15 @@ import {
   LabelBuilder,
   MessageFlagsBitField,
   ModalBuilder,
-  StringSelectMenuBuilder,
-  StringSelectMenuOptionBuilder,
+  RoleSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle,
 } from "discord.js";
 import { defaultPermissions, Guild } from "../../helpers";
 import { t } from "../../i18n/helpers";
 import {
-  AI_MODEL_CHOICES,
-  AI_PERSONA_MAX_LENGTH,
+  AI_MAX_ROLES,
   type AiLimits,
-  type AiModelChoice,
   type AiOptions,
   type AiSettings,
   clampLimits,
@@ -51,7 +48,15 @@ const OPTION_KEYS = [
   "images",
   "code",
   "actions",
+  "moods",
 ] as const satisfies (keyof AiOptions)[];
+
+/** The first five switches share a row of their own; the sixth sits with the main buttons. */
+const ROW_OPTION_KEYS = OPTION_KEYS.slice(0, 5);
+
+function roleList(client: Client, lang: string, ids: string[], empty: string): string {
+  return ids.length > 0 ? ids.map((id) => `<@&${id}>`).join(" ") : empty;
+}
 
 function channelList(client: Client, lang: string, ids: string[]): string {
   return ids.length > 0
@@ -102,8 +107,19 @@ function buildEmbed(
         inline: true,
       },
       {
-        name: t(client, lang, "ai.setting.fields.model"),
-        value: t(client, lang, `ai.setting.models.${settings.model}`),
+        name: t(client, lang, "ai.setting.fields.roles"),
+        value: t(
+          client,
+          lang,
+          "ai.setting.roles_format",
+          roleList(
+            client,
+            lang,
+            settings.roles_allow,
+            t(client, lang, "ai.setting.roles_everyone"),
+          ),
+          roleList(client, lang, settings.roles_deny, t(client, lang, "ai.setting.none")),
+        ),
         inline: true,
       },
       {
@@ -135,12 +151,6 @@ function buildEmbed(
           t(client, lang, "ai.setting.memory_count", memoryCount),
         ].join("\n"),
       },
-      {
-        name: t(client, lang, "ai.setting.fields.persona"),
-        value: settings.persona
-          ? `>>> ${settings.persona.slice(0, 500)}${settings.persona.length > 500 ? "…" : ""}`
-          : t(client, lang, "ai.setting.persona_default"),
-      },
     ],
   });
 }
@@ -160,9 +170,13 @@ function buildComponents(client: Client, lang: string, settings: AiSettings, gui
         ),
       ),
     new ButtonBuilder()
-      .setCustomId("NI_ai:persona")
+      .setCustomId("NI_ai:option_moods")
+      .setStyle(settings.options.moods ? ButtonStyle.Success : ButtonStyle.Secondary)
+      .setLabel(t(client, lang, "ai.setting.options.moods")),
+    new ButtonBuilder()
+      .setCustomId("NI_ai:roles")
       .setStyle(ButtonStyle.Secondary)
-      .setLabel(t(client, lang, "ai.setting.buttons.persona")),
+      .setLabel(t(client, lang, "ai.setting.buttons.roles")),
     new ButtonBuilder()
       .setCustomId("NI_ai:limits")
       .setStyle(ButtonStyle.Secondary)
@@ -171,23 +185,6 @@ function buildComponents(client: Client, lang: string, settings: AiSettings, gui
       .setCustomId("NI_ai:memory_clear")
       .setStyle(ButtonStyle.Danger)
       .setLabel(t(client, lang, "ai.setting.buttons.memory_clear")),
-  );
-
-  const model = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-    new StringSelectMenuBuilder()
-      .setCustomId("NI_ai:model")
-      .setPlaceholder(t(client, lang, "ai.setting.select_menus.model.placeholder"))
-      .addOptions(
-        AI_MODEL_CHOICES.map((choice) =>
-          new StringSelectMenuOptionBuilder()
-            .setValue(choice)
-            .setLabel(t(client, lang, `ai.setting.select_menus.model.options.${choice}.label`))
-            .setDescription(
-              t(client, lang, `ai.setting.select_menus.model.options.${choice}.description`),
-            )
-            .setDefault(choice === settings.model),
-        ),
-      ),
   );
 
   const channelMenu = (id: string, placeholder: string, selected: string[]) => {
@@ -203,7 +200,7 @@ function buildComponents(client: Client, lang: string, settings: AiSettings, gui
 
   // What the AI may do besides answering: one switch for each (a row holds five buttons).
   const options = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    ...OPTION_KEYS.map((key) =>
+    ...ROW_OPTION_KEYS.map((key) =>
       new ButtonBuilder()
         .setCustomId(`NI_ai:option_${key}`)
         .setStyle(settings.options[key] ? ButtonStyle.Success : ButtonStyle.Secondary)
@@ -213,7 +210,6 @@ function buildComponents(client: Client, lang: string, settings: AiSettings, gui
 
   return [
     buttons,
-    model,
     channelMenu(
       "NI_ai:channels",
       t(client, lang, "ai.setting.select_menus.channels.placeholder"),
@@ -225,6 +221,32 @@ function buildComponents(client: Client, lang: string, settings: AiSettings, gui
       known(settings.ignore_channels),
     ),
     options,
+  ];
+}
+
+/** The two role lists, shown in a message of their own: a settings message has no room left for them. */
+function roleMenus(client: Client, lang: string, settings: AiSettings) {
+  const menu = (id: string, placeholder: string, selected: string[]) => {
+    const select = new RoleSelectMenuBuilder()
+      .setCustomId(id)
+      .setPlaceholder(placeholder)
+      .setMinValues(0)
+      .setMaxValues(AI_MAX_ROLES);
+    if (selected.length > 0) select.setDefaultRoles(selected);
+    return new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(select);
+  };
+
+  return [
+    menu(
+      "NI_ai:roles_allow",
+      t(client, lang, "ai.setting.select_menus.roles_allow.placeholder").slice(0, 150),
+      settings.roles_allow,
+    ),
+    menu(
+      "NI_ai:roles_deny",
+      t(client, lang, "ai.setting.select_menus.roles_deny.placeholder").slice(0, 150),
+      settings.roles_deny,
+    ),
   ];
 }
 
@@ -309,49 +331,35 @@ module.exports = {
           });
         }
 
-        if (i.customId === "NI_ai:persona") {
-          const input = new TextInputBuilder()
-            .setCustomId("NI_ai:persona_text")
-            .setStyle(TextInputStyle.Paragraph)
-            .setRequired(false)
-            .setMaxLength(AI_PERSONA_MAX_LENGTH)
-            .setPlaceholder(t(client, lang, "ai.setting.modals.persona.placeholder").slice(0, 100));
-          if (settings.persona) input.setValue(settings.persona);
-
-          await i.showModal(
-            new ModalBuilder()
-              .setTitle(t(client, lang, "ai.setting.modals.persona.title"))
-              .setCustomId("NI_ai:persona_modal")
-              .setLabelComponents(
-                new LabelBuilder()
-                  .setLabel(t(client, lang, "ai.setting.modals.persona.label"))
-                  .setTextInputComponent(input),
-              ),
-          );
-
-          const submitted = await i
-            .awaitModalSubmit({
-              time: 5 * 60 * 1000,
-              filter: (m) =>
-                m.user.id === interaction.user.id && m.customId === "NI_ai:persona_modal",
-            })
-            .catch(() => null);
-          if (!submitted) return;
-
-          const text = submitted.fields.getTextInputValue("NI_ai:persona_text").trim();
-          settings.persona = text || null;
-          await guild.set("ai.persona", settings.persona);
-
-          await submitted.deferUpdate();
-          await submitted.editReply(render());
-          return submitted.followUp({
-            content: t(
-              client,
-              lang,
-              text ? "ai.setting.messages.persona_saved" : "ai.setting.messages.persona_reset",
-            ),
+        if (i.customId === "NI_ai:roles") {
+          const panel = await i.reply({
+            content: t(client, lang, "ai.setting.messages.roles_panel"),
+            components: roleMenus(client, lang, settings),
             flags: MessageFlagsBitField.Flags.Ephemeral,
+            fetchReply: true,
           });
+
+          const picker = panel.createMessageComponentCollector({
+            filter: (r) => r.user.id === interaction.user.id,
+            time: 600000,
+          });
+          picker.on("collect", async (r) => {
+            if (!r.isRoleSelectMenu()) return;
+            // Only roles of this server: ids from a stale menu or another place are dropped.
+            const roles = r.values.filter((id) => interaction.guild?.roles.cache.has(id));
+            if (r.customId === "NI_ai:roles_allow") {
+              settings.roles_allow = roles;
+              await guild.set("ai.roles_allow", roles);
+            } else if (r.customId === "NI_ai:roles_deny") {
+              settings.roles_deny = roles;
+              await guild.set("ai.roles_deny", roles);
+            } else {
+              return;
+            }
+            await r.update({ components: roleMenus(client, lang, settings) });
+            await interaction.editReply(render()).catch(() => null);
+          });
+          return;
         }
 
         if (i.customId === "NI_ai:limits") {
@@ -418,13 +426,6 @@ module.exports = {
             flags: MessageFlagsBitField.Flags.Ephemeral,
           });
         }
-      } else if (i.isStringSelectMenu() && i.customId === "NI_ai:model") {
-        const choice = i.values[0] as AiModelChoice;
-        if (!AI_MODEL_CHOICES.includes(choice)) return i.deferUpdate();
-
-        settings.model = choice;
-        await guild.set("ai.model", choice);
-        return i.update(render());
       } else if (i.isChannelSelectMenu()) {
         if (i.customId === "NI_ai:channels") {
           settings.channels = i.values;

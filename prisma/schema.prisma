@@ -163,11 +163,12 @@ model Guild {
   aiEnabled        Boolean  @default(false)
   aiChannels       String[] @default([])
   aiIgnoreChannels String[] @default([])
-  aiModel          String   @default("auto")
-  aiPersona        String?
+  // Roles that may talk to the AI (empty: everyone) and roles that may not (stronger)
+  aiRolesAllow     String[] @default([])
+  aiRolesDeny      String[] @default([])
   aiLimits         Json     @default("{\"user_per_minute\":3,\"user_per_day\":40,\"guild_per_day\":400}")
-  // Switches: { short_term, long_term, images, code }
-  aiOptions        Json     @default("{\"short_term\":true,\"long_term\":true,\"images\":true,\"code\":true}")
+  // Switches: { short_term, long_term, images, code, actions, moods }
+  aiOptions        Json     @default("{\"short_term\":true,\"long_term\":true,\"images\":true,\"code\":true,\"actions\":true,\"moods\":true}")
 
   // Premium access, handed out by the bot's administrators
   premium      Boolean   @default(false)
@@ -354,12 +355,37 @@ model GuildWebhook {
   @@index([guildId])
 }
 
+// A time the AI stopped answering a member because they were rude to it. `local` is one
+// episode on one server; `global` is the result of repeating it, which silences the member on
+// every server for a while (until). Only who, where and when is kept, never why or what was said.
+// No relation to Guild: the history outlives a server that is removed.
+model AiGrudge {
+  id        String    @id @default(cuid())
+  userId    String
+  guildId   String?
+  kind      String // local | global
+  createdAt DateTime  @default(now())
+  until     DateTime?
+
+  @@index([userId, createdAt])
+}
+
+// Members the AI never answers, anywhere, until a bot administrator takes them off the list
+model AiBlacklist {
+  userId    String   @id
+  createdAt DateTime @default(now())
+  // true: put there by repeated rudeness, false: by a bot administrator
+  auto      Boolean  @default(true)
+  note      String?
+  addedBy   String?
+}
+
 // Single row with the AI chat limits that hold for every server, edited in the admin panel
 model AiConfig {
   id        String   @id @default("global")
   updatedAt DateTime @updatedAt
 
-  // Quota of the API key per model: { "31b": { rpm, rpd, tpm }, "26b": { rpm, rpd, tpm } }
+  // Quota of the API key: { rpm, rpd, tpm }
   quota Json @default("{}")
   // Highest limits a server may set for itself: { user_per_minute, user_per_day, guild_per_day }
   caps  Json @default("{}")

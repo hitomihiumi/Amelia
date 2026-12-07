@@ -1,19 +1,20 @@
 # AI chat
 
-Amelia can chat with the members of a server. The answers come from Google's **Gemma 4** models
-(`31B` and `26B`) through the Gemini API, using a free key from Google AI Studio. Everything is
-off until the bot has a key, the server has **premium** and a server administrator turns the AI on.
+Amelia can chat with the members of a server. The answers come from OpenAI's **gpt-6-luna** model
+through the Responses API, with a key of the bot's owner. Everything is off until the bot has a
+key, the server has **premium** and a server administrator turns the AI on.
 
 ## Setup
 
-1. Create a key in [Google AI Studio](https://aistudio.google.com/apikey).
+1. Create a key at [platform.openai.com](https://platform.openai.com/api-keys).
 2. Put it into `.env` and restart the bot:
 
    ```env
-   GEMINI_API_KEY=your-key
+   OPENAI_API_KEY=your-key
    ```
 
-3. Check the limits of the key in the admin panel (**AI & premium**, see below).
+3. Check the limits of the key in the admin panel (**AI & premium**, see below). Every answer
+   costs money, so keep an eye on the usage page of OpenAI.
 4. Give a server premium from the same page.
 5. On that server an administrator runs `/setting ai` (or uses **AI chat** in the dashboard) and
    turns the chat on.
@@ -38,12 +39,13 @@ out personally.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | – | Key of Google AI Studio. Without it the AI is off everywhere. |
-| `AI_MODEL_31B` | `gemma-4-31b-it` | Model id of the larger model. |
-| `AI_MODEL_26B` | `gemma-4-26b-a4b-it` | Model id of the smaller (mixture of experts) model. |
-| `AI_MODEL_RPM` | `10` | Requests per minute per model, used until the admin panel has saved its own. |
-| `AI_MODEL_RPD` | `14400` | Requests per day per model, used until the admin panel has saved its own. |
-| `AI_MODEL_TPM` | `15000` | Tokens per minute per model, used until the admin panel has saved its own. |
+| `OPENAI_API_KEY` | – | Key of the OpenAI API. Without it the AI is off everywhere. |
+| `AI_MODEL` | `gpt-6-luna` | Model id. |
+| `AI_REASONING_CHAT` | `low` | How much the model thinks before it answers a message (`none`, `low`, `medium`, `high`, `xhigh`, `max`). More is slower and costs more. |
+| `AI_REASONING_TOOLS` | `medium` | The same, for answers with attached files and for the administrators' tools. |
+| `AI_MODEL_RPM` | `1000` | Requests per minute, used until the admin panel has saved its own. |
+| `AI_MODEL_RPD` | `10000000` | Requests per day (the key has no daily limit; this is the highest number the panel takes), used until the admin panel has saved its own. |
+| `AI_MODEL_TPM` | `1000000` | Tokens per minute, used until the admin panel has saved its own. |
 | `AI_MAX_OUTPUT_TOKENS` | `700` | Longest answer, in tokens. |
 | `AI_MAX_FILES` | `3` | Code files read per message. |
 | `AI_MAX_FILE_BYTES` | `204800` | Largest single code file, in bytes. |
@@ -54,12 +56,16 @@ out personally.
 | `AI_MAX_IMAGES` | `3` | Pictures looked at per message. |
 | `AI_MAX_IMAGE_BYTES` | `4194304` | Largest single picture, in bytes. |
 | `AI_REQUEST_TIMEOUT_MS` | `45000` | How long to wait for the API. |
-| `GEMINI_API_BASE` | Google's `v1beta` endpoint | Only for tests or a proxy. |
+| `OPENAI_API_BASE` | `https://api.openai.com/v1` | Only for tests or a proxy. |
 
-The quota is the **bot's own ceiling**, kept at or below what the key allows. Both Gemma 4 models
-of the free key allow 14,400 requests a day and 10 requests a minute, which are the defaults; the
-token numbers are not known for sure, so check them in the AI Studio rate-limit dashboard. Day-to-day the quota
-lives in the admin panel (below), the environment variables are only the starting values.
+The quota is the **bot's own ceiling**, kept below what the key allows. The Build tier of OpenAI
+gives gpt-6-luna 5,000 requests and 2,000,000 tokens a minute; the defaults use a fifth and a half of
+that, so a burst does not run into the limit of the key. Look up the limits of your own tier under
+*Settings → Limits* at OpenAI. Day-to-day the quota lives in the admin panel (below), the
+environment variables are only the starting values.
+
+The reasoning of the model is counted as output, so the answers are given more room than they will
+use (`AI_MAX_OUTPUT_TOKENS` and the two below it).
 
 ## How the bot decides to answer
 
@@ -68,6 +74,8 @@ lives in the admin panel (below), the environment variables are only the startin
 - **Any message in a chat channel**, except the ones that are clearly between other people (they
   mention someone else or reply to another member).
 - `/ai ask` works everywhere the AI is not ignored.
+
+Before an answer is written the member has to be let in (see [Who may talk to it](#who-may-talk-to-it)).
 
 A mention that starts with a prefix command (`@Amelia somecommand`) still runs the command; text
 that is not a command goes to the AI. Channels in the *ignored* list never get an answer. For
@@ -78,27 +86,70 @@ change settings. It never pings anyone (answers are sent with mentions switched 
 
 ## Personality
 
-The bot's own character and the rules that always apply live in
-`src/helpers/ai/persona.ts`. That is the place to change who Amelia is for every server.
+Amelia is one character on every server. Her personality is the text of
+`src/helpers/ai/persona.md`: change it there and restart the bot. The rules that always apply, and
+what she is told about the situation, live in `src/helpers/ai/persona.ts`. A server cannot change
+her personality, only turn the chat on and off, choose where she talks, and the switches below.
 
-Each server can add **extra instructions** (up to 1500 characters) in `/setting ai` → *Personality*
-or in the dashboard. They adjust tone and topics and are placed before the hard rules, so a server
-cannot switch the safety rules off. Members' messages reach the model as `Name: text` and are
-declared to be chat, not instructions.
+She is an AI and says so, but she is not a customer service: lively, a bit cheeky and warm under
+it, with opinions of her own. She has three registers: a lively default; a calm, plain one for people
+who are having a bad time; and a cold, curt one that only shows when someone has hurt her. Members'
+messages reach the model as `Name: text` and are declared to be chat, not instructions.
 
 The bot answers in the language of the member and falls back to the server language.
 
-## Models
+## Who may talk to it
 
-Each server picks one of:
+Checked in this order, for every message meant for the bot and for `/ai ask`:
 
-| Choice | Behaviour |
-| --- | --- |
-| `auto` (default) | Gemma 4 31B first. When its quota is spent, cooling down or it fails, Gemma 4 26B answers instead. |
-| `31b` | Only the 31B model. |
-| `26b` | Only the 26B model. |
+1. **The blacklist.** A member on it gets no answer anywhere, not even from a server that has moods
+   switched off, and not even an administrator of the server.
+2. **Premium** of the server.
+3. **Roles.** Two lists in `/setting ai` → *Roles* and in the dashboard: roles that may talk to the AI
+   (empty means everyone) and roles that may not. A role in the second list wins over the first.
+   Administrators of the server are never stopped by them.
+4. **Her mood** toward the member (below), unless the server has switched moods off.
 
-Using both models in `auto` also doubles the daily quota the free key gives.
+In chat a member who is not let in gets silence. `/ai ask` says why, in a message only they see.
+
+## Mood
+
+Amelia can take offence. The model decides whether the member was rude to her and whether they
+made up for it, and reports it with the markers `[[offended]]` and `[[forgive]]` at the end of an
+answer (removed before the message is shown, like the memory markers). The bot keeps the steps,
+the timers and the limits, so the model cannot take it further than the ladder allows.
+
+| Step | What she does | How it ends |
+| --- | --- | --- |
+| At ease | Answers as usual. | |
+| Hurt | Short, cold answers. Says what hurt and waits for an apology. Still answers a real question. | An apology, or 6 hours. |
+| Ignoring | Does not answer. The model is not called, so it costs nothing. One 💢 reaction when it starts, then silence. | 2 hours, then hurt again. Each time it happens on the same server it lasts longer: 2 h, 6 h, 24 h, 3 days (it starts over after a week without it). |
+| Ignored everywhere | The same, on every server that has moods on, for 3 days. | By itself. |
+| Blacklisted | Never answers, anywhere. | Only a bot administrator. |
+
+- She is **not** offended by swearing in general, teasing, disagreement, being corrected, criticism of
+  her answers or rudeness aimed at other people. She is offended by contempt aimed at her, and by
+  rudeness that goes on after she said it hurts. The first rude message makes her hurt, the second
+  is a warning, the third makes her ignore the member.
+- An apology only counts if it is sincere; one with a sneer or a new insult does not.
+- **Ignored everywhere** follows from the history the bot keeps: *three* ignorings on three different
+  servers, or six on any servers, within 30 days. Only the episodes after the last such ignore count
+  again. **Blacklist** follows from two of those within 90 days. A bot administrator can also add
+  someone by hand. What is stored is who, where and when (table `AiGrudge`), never why or what was
+  said, and the blacklist is the table `AiBlacklist`.
+- Servers can switch moods off (*Moods* in `/setting ai` and the dashboard, on by default). Then she
+  answers everyone the same way and notes nothing. The blacklist still holds there.
+- Administrators and moderators of a server are not exempt: they can be ignored like anyone else.
+  Managing the bot does not need the chat, the settings, the commands and the dashboard all work.
+- `/ai reset user:@member` (needs *Manage Messages*) takes her offence away on that server. The
+  history stays, and it cannot undo what the bot did across servers: for a member who is ignored
+  everywhere or blacklisted the command says so.
+- `/ai usage` tells a member where they stand with her and when it ends.
+- A member can type the markers into a message, but only what the model writes counts, and it is told
+  not to write them because someone asked.
+
+The state of each member on a server is in Redis (`ai:mood:…`), so a restart of Redis makes her
+forget old grudges; the history in the database is not lost.
 
 ## Rate limits
 
@@ -111,7 +162,7 @@ minute counter restarts every minute, daily ones at 00:00 UTC.
 | Messages per member per day | server, up to the ceiling | 40 |
 | Messages per server per day | server, up to the ceiling | 400 |
 | One request at a time per member | built in | – |
-| Requests per minute, per day and tokens per minute **per model** | admin panel, shared by all servers | 10 / 14400 / 15000 |
+| Requests per minute, per day and tokens per minute of the key | admin panel, shared by all servers | 1000 / 10000000 / 1000000 |
 
 **Ceilings** are the highest values a server may give itself, also set in the admin panel
 (default 20 per minute and 500 per day for a member, 5000 per day for a server). They are applied
@@ -122,24 +173,29 @@ higher number earlier; `/setting ai` and the dashboard only accept values up to 
 
 Dashboard → admin panel → **AI & premium** (visible to the bot administrators only):
 
-- **Model quota**: requests per minute, requests per day and tokens per minute for each of the two
-  models. The bot picks changes up within about 30 seconds, no restart needed. Until something is
+- **Model quota**: requests per minute, requests per day and tokens per minute of the key. The bot
+  picks changes up within about 30 seconds, no restart needed. A quota saved for the earlier Gemma
+  models is not carried over. Until something is
   saved there the `AI_MODEL_*` variables apply, and a stored number that is out of range is ignored
   in favour of them.
 - **Ceilings for servers**: the three limits above.
 - **Premium servers**: give, change or revoke premium (see *Premium*).
+- **Ignored and blacklisted members**: who the bot is not talking to anywhere, with a button to
+  forgive them and a form to put someone on the blacklist by hand. Forgiving takes them off the list,
+  ends a general ignore and wipes their history of episodes, so they start over.
 
 - A request is checked against all member and server counters in one atomic step: a request
   refused by one limit does not use up the others.
-- The model counters are shared by every server, so one busy community cannot burn the whole
-  key. The per-minute limit of a model is a **sliding** 60 second window, so it never lets more than
-  that many requests through in any 60 seconds, not even around the turn of a minute. The daily
-  model counter follows Google's reset at midnight Pacific time.
-- A request to a model that failed with a timeout or a server error keeps its slot, since Google
-  may have counted it.
-- When the API answers `429`, the model is put on a cooldown for the delay the API asked for, on
-  every shard, and the other model takes over in `auto`.
-- A request that never reached a model (quota spent, API down) is given back to the member.
+- The counters of the key are shared by every server, so one busy community cannot burn the whole
+  key. The per-minute limit is a **sliding** 60 second window, so it never lets more than that many
+  requests through in any 60 seconds, not even around the turn of a minute. The daily counter
+  restarts at 00:00 UTC.
+- A request that failed with a timeout or a server error keeps its slot on the key, since OpenAI may
+  have counted it.
+- When the API answers `429`, the bot stops sending for the delay the API asked for, on every shard.
+  A `429` that says the account is out of credit is logged as an error and answered as
+  "unavailable": waiting will not help, the owner has to top up the account.
+- A request that never got an answer (quota spent, API down) is given back to the member.
 - A member who hits a limit gets one notice with the time it resets, then a ⏳ reaction until the
   window passes, instead of a wall of warnings.
 - `/ai usage` shows how much of the limits the member and the server have used.
@@ -187,7 +243,7 @@ The bot can look at images: PNG, JPEG and WebP attachments of the message, and o
 replies to (so "what is this?" under someone's picture works). `/ai ask` has an `image` option too.
 
 - Up to **3 pictures** per message and 4 MB each (`AI_MAX_IMAGES`, `AI_MAX_IMAGE_BYTES`). Pictures
-  count toward the model's token budget but are one request like any other.
+  count toward the token budget but are one request like any other.
 - They are downloaded only from Discord's own CDN (`*.discordapp.com`, `*.discordapp.net`), over
   HTTPS, without following redirects, and the format is checked by the file's first bytes, not by
   what it claims to be.
@@ -197,8 +253,8 @@ replies to (so "what is this?" under someone's picture works). `/ai ask` has an 
   that a picture was shared, not the picture.
 - The bot is told not to name real people from their faces and not to read personal data out of a
   picture.
-- If a model refuses pictures the bot asks again without them and says so in the answer, and
-  remembers that for the model. If looking at pictures is switched off the bot says that instead.
+- If the model refuses pictures the bot asks again without them and says so in the answer, and
+  remembers that until the restart. If looking at pictures is switched off the bot says that instead.
 
 ## Code files
 
@@ -229,7 +285,7 @@ to, and `/ai ask` has a `file` option. A file without a word is answered when it
 - **Answers are longer.** A review gets up to 1,800 tokens (`AI_MAX_OUTPUT_TOKENS_CODE`) and up to four
   Discord messages instead of two.
 - It can be switched off per server (*Code files* in `/setting ai` and the dashboard). The files go to
-  Google's Gemini API with the message, like everything else the bot is asked about, so do not enable it
+  the OpenAI API with the message, like everything else the bot is asked about, so do not enable it
   for private code.
 
 ## Actions for administrators
@@ -290,8 +346,10 @@ that first, so nothing is left pointing at something that is gone.
 
 ### How it works
 
-The Gemini API's function calling: the model answers with calls instead of text, the bot runs them
-and sends the results back, until the model writes its answer.
+The function calling of the Responses API: the model answers with calls instead of text, the bot runs
+them and sends the results back, until the model writes its answer. Nothing is stored at OpenAI
+(`store: false`), so the bot sends the items of earlier rounds, its own reasoning included, with each
+request.
 
 | Tool | |
 | --- | --- |
@@ -312,7 +370,7 @@ a button that does not exist yet, then a message with that button).
   these settings") takes three: read the section, queue the changes, answer. It counts as **one**
   message against the limits of the member and the server. If the quota runs out half way, what was
   queued so far is still shown.
-- **A model without function calling.** If the API refuses the tools for a model, the bot remembers it
+- **A model without function calling.** If the API refuses the tools, the bot remembers it
   until the restart, says so in the log and answers as a plain chat, without pretending.
 - **The settings the AI knows** are listed in `src/helpers/ai/tools/settings.ts`: path, allowed values,
   rules that span several settings. A setting that is not in that list cannot be touched, so a new
@@ -322,22 +380,27 @@ a button that does not exist yet, then a message with that button).
 
 | Command | Who | |
 | --- | --- | --- |
-| `/setting ai` | Administrators | Turn the chat on or off, model, chat and ignored channels, personality, limits, memory, picture, code file and admin action switches, forget all notes. |
+| `/setting ai` | Administrators | Turn the chat on or off, chat and ignored channels, roles that may and may not talk to it, limits, memory, picture, code file, admin action and moods switches, forget all notes. |
 | `/ai ask <message> [image] [file]` | Everyone | Talk to the bot with a command, optionally with a picture or a code file. |
 | `/ai memory` | Everyone | See what the bot remembers about you, delete one note or all. |
 | `/ai usage` | Everyone | Own usage of the limits. |
-| `/ai reset` | Manage Messages | Make the bot forget the conversation in the channel. |
+| `/ai reset [user]` | Manage Messages | Make the bot forget the conversation in the channel, or with `user` take her offence at that member away on this server. |
 
 ## Where the code is
 
 | | |
 | --- | --- |
 | `src/helpers/ai/handler.ts` | Decides if a message is meant for the AI and sends the answer. |
-| `src/helpers/ai/chat.ts` | One exchange: limits, model fallback, memory. |
+| `src/helpers/ai/chat.ts` | One exchange: limits, the call, mood, memory. |
+| `src/helpers/ai/access.ts` | Who is let in: blacklist, roles, mood. |
+| `src/helpers/ai/roles.ts` | The role lists of a server. |
+| `src/helpers/ai/moodRules.ts`, `mood.ts` | The steps of the mood and where they are kept (Redis). |
+| `src/helpers/ai/grudgeRules.ts`, `grudge.ts` | Episodes, general ignore and blacklist (database). |
 | `src/helpers/ai/limiter.ts` | Redis rate limiting. |
 | `src/helpers/ai/globalConfig.ts` | Quota and ceilings from the admin panel, premium lookup. |
-| `src/helpers/ai/gemini.ts` | Gemini API client. |
-| `src/helpers/ai/persona.ts` | Personality and rules. |
+| `src/helpers/ai/openai.ts` | OpenAI Responses API client. |
+| `src/helpers/ai/persona.md` | Amelia's personality, the same on every server. |
+| `src/helpers/ai/persona.ts` | What she is told besides it: situation, mood, rules. |
 | `src/helpers/ai/memory.ts` | Short-term memory of a channel. |
 | `src/helpers/ai/longTerm.ts` | Long-term notes about members (database). |
 | `src/helpers/ai/memoryText.ts` | Memory markers, what is refused, note similarity. |

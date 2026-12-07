@@ -624,15 +624,17 @@ const guildSchemaMap: Record<string, SchemaField> = {
     isArray: true,
     default: "[]",
   },
-  "ai.model": {
-    prismaField: "aiModel",
+  "ai.roles_allow": {
+    prismaField: "aiRolesAllow",
     prismaType: "String",
-    default: '"auto"',
+    isArray: true,
+    default: "[]",
   },
-  "ai.persona": {
-    prismaField: "aiPersona",
+  "ai.roles_deny": {
+    prismaField: "aiRolesDeny",
     prismaType: "String",
-    optional: true,
+    isArray: true,
+    default: "[]",
   },
   "ai.limits": {
     prismaField: "aiLimits",
@@ -642,7 +644,8 @@ const guildSchemaMap: Record<string, SchemaField> = {
   "ai.options": {
     prismaField: "aiOptions",
     prismaType: "Json",
-    default: '"{\\"short_term\\":true,\\"long_term\\":true,\\"images\\":true,\\"code\\":true}"',
+    default:
+      '"{\\"short_term\\":true,\\"long_term\\":true,\\"images\\":true,\\"code\\":true,\\"actions\\":true,\\"moods\\":true}"',
   },
 
   // Premium

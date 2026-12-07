@@ -2247,13 +2247,27 @@ export interface TranslationSchema {
     premium_required: string;
     disabled: string;
     channel_ignored: string;
+    denied: {
+      blacklist: string;
+      global: string;
+      roles: string;
+      ignoring: string;
+    };
     usage: {
       title: string;
       description: string;
+      mood: {
+        hurt: string;
+        ignoring: string;
+        global: string;
+        blacklist: string;
+      };
     };
     reset: {
       success: string;
       no_permission: string;
+      user_cleared: string;
+      user_locked: string;
     };
     setting: {
       title: string;
@@ -2264,11 +2278,10 @@ export interface TranslationSchema {
       premium_forever: string;
       fields: {
         status: string;
-        model: string;
+        roles: string;
         channels: string;
         ignored: string;
         limits: string;
-        persona: string;
         memory: string;
       };
       options: {
@@ -2277,43 +2290,29 @@ export interface TranslationSchema {
         images: string;
         code: string;
         actions: string;
+        moods: string;
       };
       memory_count: string;
       enabled: string;
       disabled: string;
       none: string;
-      models: {
-        auto: string;
-        "31b": string;
-        "26b": string;
-      };
       limits_format: string;
-      persona_default: string;
+      roles_format: string;
+      roles_everyone: string;
       buttons: {
         enable: string;
         disable: string;
-        persona: string;
+        roles: string;
         limits: string;
         memory_clear: string;
       };
       select_menus: {
-        model: {
-          placeholder: string;
-          options: {
-            auto: { label: string; description: string };
-            "31b": { label: string; description: string };
-            "26b": { label: string; description: string };
-          };
-        };
+        roles_allow: { placeholder: string };
+        roles_deny: { placeholder: string };
         channels: { placeholder: string };
         ignored: { placeholder: string };
       };
       modals: {
-        persona: {
-          title: string;
-          label: string;
-          placeholder: string;
-        };
         limits: {
           title: string;
           user_per_minute: string;
@@ -2322,8 +2321,8 @@ export interface TranslationSchema {
         };
       };
       messages: {
-        persona_saved: string;
-        persona_reset: string;
+        roles_panel: string;
+        roles_saved: string;
         limits_saved: string;
         limits_invalid: string;
         memory_cleared: string;

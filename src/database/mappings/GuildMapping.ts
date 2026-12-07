@@ -335,11 +335,11 @@ export const GuildPathMap: PathMap = {
   "ai.ignore_channels": {
     field: "aiIgnoreChannels",
   },
-  "ai.model": {
-    field: "aiModel",
+  "ai.roles_allow": {
+    field: "aiRolesAllow",
   },
-  "ai.persona": {
-    field: "aiPersona",
+  "ai.roles_deny": {
+    field: "aiRolesDeny",
   },
   "ai.limits": {
     field: "aiLimits",
@@ -534,7 +534,15 @@ export const GuildPathMap: PathMap = {
   },
   ai: {
     field: "",
-    children: ["channels", "enabled", "ignore_channels", "limits", "model", "options", "persona"],
+    children: [
+      "channels",
+      "enabled",
+      "ignore_channels",
+      "limits",
+      "options",
+      "roles_allow",
+      "roles_deny",
+    ],
   },
   premium: {
     field: "",
@@ -664,8 +672,8 @@ export const GuildFieldMap: Record<string, string> = {
   "ai.enabled": "aiEnabled",
   "ai.channels": "aiChannels",
   "ai.ignore_channels": "aiIgnoreChannels",
-  "ai.model": "aiModel",
-  "ai.persona": "aiPersona",
+  "ai.roles_allow": "aiRolesAllow",
+  "ai.roles_deny": "aiRolesDeny",
   "ai.limits": "aiLimits",
   "ai.options": "aiOptions",
   "premium.enabled": "premium",
