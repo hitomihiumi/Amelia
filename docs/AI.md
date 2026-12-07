@@ -180,8 +180,9 @@ Dashboard → admin panel → **AI & premium** (visible to the bot administrator
   in favour of them.
 - **Ceilings for servers**: the three limits above.
 - **Premium servers**: give, change or revoke premium (see *Premium*).
-- **Ignored and blacklisted members**: who the bot is not talking to anywhere, with a button to lift
-  it, and a form to put someone on the blacklist by hand.
+- **Ignored and blacklisted members**: who the bot is not talking to anywhere, with a button to
+  forgive them and a form to put someone on the blacklist by hand. Forgiving takes them off the list,
+  ends a general ignore and wipes their history of episodes, so they start over.
 
 - A request is checked against all member and server counters in one atomic step: a request
   refused by one limit does not use up the others.
