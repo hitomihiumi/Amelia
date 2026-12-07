@@ -30,3 +30,5 @@ function postBuild(source: string, destination: string, extension: string): void
 }
 
 postBuild(sourceDir, destinationDir, ".d.ts");
+// Text the bot reads at run time, such as the personality of the AI chat.
+postBuild(sourceDir, destinationDir, ".md");

@@ -3,7 +3,14 @@ import { ChatInputCommandInteraction, Client, MessageFlagsBitField } from "disco
 import { defaultPermissions, Guild } from "../../helpers";
 import { t } from "../../i18n/helpers";
 import { clampLimits } from "../../types/helpers";
-import { getAiConfig, getUsage, hasAiAccess, loadAiSettings } from "../../helpers/ai";
+import {
+  getAiConfig,
+  getMood,
+  getRestriction,
+  getUsage,
+  hasAiAccess,
+  loadAiSettings,
+} from "../../helpers/ai";
 
 module.exports = {
   name: "usage",
@@ -40,11 +47,28 @@ module.exports = {
     const limits = clampLimits(settings.limits, (await getAiConfig()).caps);
     const usage = await getUsage(interaction.guild.id, interaction.user.id, limits);
 
+    // How she feels about the member: only said when it is not all well.
+    const restriction = await getRestriction(interaction.user.id);
+    const mood = settings.options.moods
+      ? await getMood(interaction.guild.id, interaction.user.id)
+      : null;
+    const stamp = (until: number | Date) => `<t:${Math.floor(new Date(until).getTime() / 1000)}:R>`;
+    const moodLine =
+      restriction?.kind === "blacklist"
+        ? t(client, lang, "ai.usage.mood.blacklist")
+        : restriction?.kind === "global" && settings.options.moods
+          ? t(client, lang, "ai.usage.mood.global", stamp(restriction.until))
+          : mood?.level === "ignoring" && mood.until
+            ? t(client, lang, "ai.usage.mood.ignoring", stamp(mood.until))
+            : mood?.level === "hurt" && mood.until
+              ? t(client, lang, "ai.usage.mood.hurt", stamp(mood.until))
+              : null;
+
     await interaction.reply({
       embeds: [
         client.holder.utils.fastEmbed({
           title: t(client, lang, "ai.usage.title"),
-          description: t(
+          description: `${t(
             client,
             lang,
             "ai.usage.description",
@@ -54,7 +78,7 @@ module.exports = {
             usage.user_day.limit,
             usage.guild_day.used,
             usage.guild_day.limit,
-          ),
+          )}${moodLine ? `\n\n${moodLine}` : ""}`,
         }),
       ],
       flags: MessageFlagsBitField.Flags.Ephemeral,

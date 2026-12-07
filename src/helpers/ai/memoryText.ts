@@ -2,7 +2,8 @@ import { AI_MEMORY_MAX_LENGTH } from "../../types/helpers";
 
 /**
  * Pure text helpers of the long-term memory: the markers the model writes at the end of an
- * answer, what is not worth (or not safe) keeping, and how alike two notes are.
+ * answer, what is not worth (or not safe) keeping, and how alike two notes are. The same
+ * markers carry the bot's mood: `[[offended]]` and `[[forgive]]`.
  */
 
 export interface ParsedMarkers {
@@ -12,26 +13,43 @@ export interface ParsedMarkers {
   remember: string[];
   /** Facts the model was asked to drop. */
   forget: string[];
+  /** The member was rude to the bot and it took offence. */
+  offended: boolean;
+  /** The member made up for it, and the bot is no longer cross. */
+  forgive: boolean;
 }
 
 const MARKER = /\[\[\s*(remember|forget)\s*:\s*([\s\S]*?)\s*\]\]/gi;
+/** `[[offended]]` and `[[forgive]]`, with or without a reason after a colon (the reason is dropped). */
+const MOOD_MARKER = /\[\[\s*(offended|forgive)\b[^\]]*\]\]/gi;
 /** A marker cut off by the token limit: nothing after it is part of the answer. */
-const UNFINISHED_MARKER = /\[\[\s*(?:remember|forget)\b[\s\S]*$/i;
+const UNFINISHED_MARKER = /\[\[\s*(?:remember|forget|offended|forgive)\b[\s\S]*$/i;
 
-/** Take `[[remember: …]]` and `[[forget: …]]` out of an answer. */
+/** Take `[[remember: …]]`, `[[forget: …]]`, `[[offended]]` and `[[forgive]]` out of an answer. */
 export function extractMarkers(raw: string): ParsedMarkers {
   const remember: string[] = [];
   const forget: string[] = [];
+  let offended = false;
+  let forgive = false;
 
-  const withoutMarkers = raw.replace(MARKER, (_match, kind: string, value: string) => {
-    (kind.toLowerCase() === "remember" ? remember : forget).push(value);
-    return "";
-  });
+  const withoutMarkers = raw
+    .replace(MARKER, (_match, kind: string, value: string) => {
+      (kind.toLowerCase() === "remember" ? remember : forget).push(value);
+      return "";
+    })
+    .replace(MOOD_MARKER, (_match, kind: string) => {
+      if (kind.toLowerCase() === "offended") offended = true;
+      else forgive = true;
+      return "";
+    });
 
   return {
     text: withoutMarkers.replace(UNFINISHED_MARKER, "").trim(),
     remember,
     forget,
+    // Taking offence and making up in one answer contradict each other: the stricter one wins.
+    offended,
+    forgive: forgive && !offended,
   };
 }
 

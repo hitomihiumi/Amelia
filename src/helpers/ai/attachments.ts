@@ -1,7 +1,7 @@
 import type { AiOptions } from "../../types/helpers";
 import { classifyAttachment, type CodeFile, fetchCodeFiles } from "./files";
 import { type AttachmentInfo, fetchImages, pickCandidates } from "./images";
-import type { AiImage } from "./gemini";
+import type { AiImage } from "./openai";
 
 /** What the model gets from the attachments of a message, and what it must be told about the rest. */
 export interface PreparedAttachments {

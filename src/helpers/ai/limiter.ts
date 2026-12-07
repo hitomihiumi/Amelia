@@ -1,6 +1,6 @@
 import { RedisService } from "../../database/redis";
 import type { AiLimits } from "../../types/helpers";
-import { AI_BUSY_LOCK_SECONDS, type AiModelKey } from "./config";
+import { AI_BUSY_LOCK_SECONDS } from "./config";
 import { getAiConfig } from "./globalConfig";
 
 /**
@@ -8,8 +8,8 @@ import { getAiConfig } from "./globalConfig";
  *
  *  - per member: requests per minute and per day (set by the server),
  *  - per server: requests per day (set by the server),
- *  - per model: requests per minute, requests per day and tokens per minute of the
- *    free API key. These are shared by every server, which is what keeps the bot
+ *  - for the model: requests per minute, requests per day and tokens per minute of the
+ *    API key. These are shared by every server, which is what keeps the bot
  *    from burning the whole key on one busy community.
  *
  * Counters are fixed windows. A request is checked against every counter of a group
@@ -64,16 +64,6 @@ function minuteBucket(now = Date.now()): number {
 
 function utcDay(now = Date.now()): string {
   return new Date(now).toISOString().slice(0, 10);
-}
-
-/** Google resets the daily quota of a free key at midnight Pacific time. */
-function pacificDay(now = Date.now()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Los_Angeles",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(now));
 }
 
 function secondsToNextMinute(now = Date.now()): number {
@@ -207,7 +197,7 @@ export async function shouldNotify(scopeKey: string, seconds = 20): Promise<bool
 // ── Quota of the API key ────────────────────────────────────────────────────────
 
 /**
- * Per-model requests: a sliding 60 second window for the per-minute limit and a counter for the
+ * Requests to the model: a sliding 60 second window for the per-minute limit and a counter for the
  * day, checked and counted in one step. A fixed window would let a burst through at the turn of
  * the minute (the whole limit at the end of one minute and again at the start of the next),
  * which is more than the key allows. Time comes from Redis, so every shard agrees on it.
@@ -239,12 +229,12 @@ end
 return 1
 `;
 
-function modelKeys(model: AiModelKey) {
+function modelKeys() {
   return {
-    window: `${PREFIX}:rl:model:${model}:window`,
-    tokens: `${PREFIX}:rl:model:${model}:t:${minuteBucket()}`,
-    day: `${PREFIX}:rl:model:${model}:d:${pacificDay()}`,
-    cooldown: `${PREFIX}:model:${model}:cooldown`,
+    window: `${PREFIX}:rl:model:window`,
+    tokens: `${PREFIX}:rl:model:t:${minuteBucket()}`,
+    day: `${PREFIX}:rl:model:d:${utcDay()}`,
+    cooldown: `${PREFIX}:model:cooldown`,
   };
 }
 
@@ -253,13 +243,13 @@ export interface ModelSlot {
 }
 
 /**
- * Reserve one request on a model. Refused when the model is cooling down after a
+ * Reserve one request on the model. Refused when it is cooling down after a
  * 429 from the API, or when the key's per-minute, per-day or token budget is spent.
  */
-export async function takeModelSlot(model: AiModelKey): Promise<ModelSlot | null> {
-  const keys = modelKeys(model);
+export async function takeModelSlot(): Promise<ModelSlot | null> {
+  const keys = modelKeys();
   // The administrators' numbers apply to the next request, no restart needed.
-  const quota = (await getAiConfig()).quota[model];
+  const quota = (await getAiConfig()).quota;
 
   if (await redis().exists(keys.cooldown)) return null;
 
@@ -287,15 +277,15 @@ export async function takeModelSlot(model: AiModelKey): Promise<ModelSlot | null
   };
 }
 
-/** Add the tokens a finished request used to the model's per-minute budget. */
-export async function recordTokens(model: AiModelKey, tokens: number): Promise<void> {
+/** Add the tokens a finished request used to the per-minute budget. */
+export async function recordTokens(tokens: number): Promise<void> {
   if (!Number.isFinite(tokens) || tokens <= 0) return;
-  const { tokens: key } = modelKeys(model);
+  const { tokens: key } = modelKeys();
   await redis().multi().incrby(key, Math.round(tokens)).expire(key, 70).exec();
 }
 
-/** The API said 429: stop sending to this model for a while, on every shard. */
-export async function coolDownModel(model: AiModelKey, seconds: number): Promise<void> {
+/** The API said 429: stop sending for a while, on every shard. */
+export async function coolDownModel(seconds: number): Promise<void> {
   const ttl = Math.min(Math.max(Math.ceil(seconds), 5), 3600);
-  await redis().set(modelKeys(model).cooldown, "1", "EX", ttl);
+  await redis().set(modelKeys().cooldown, "1", "EX", ttl);
 }

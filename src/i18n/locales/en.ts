@@ -310,15 +310,18 @@ export const en: TranslationSchema = {
       messages: {
         disabled: "❌ The slot machine is currently disabled on this server.",
         title: "🎰 Slot machine",
-        description: "The slot machine lives on the website. Spin the reels with the server's virtual currency.",
+        description:
+          "The slot machine lives on the website. Spin the reels with the server's virtual currency.",
         bets_name: "Bet limits",
         bets_value: "{0} – {1}",
         cooldown_name: "Pause between spins",
         cooldown_value: "{0} seconds",
         warning_title: "⚠️ Please read",
-        warning: "This is a game with **virtual** server currency only. It is **not** gambling with real money: nothing can be bought, deposited or withdrawn. It does not encourage gambling in any way. Casinos and betting with real money are harmful and can ruin lives. If gambling is a problem for you or someone you know, please seek professional help.",
+        warning:
+          "This is a game with **virtual** server currency only. It is **not** gambling with real money: nothing can be bought, deposited or withdrawn. It does not encourage gambling in any way. Casinos and betting with real money are harmful and can ruin lives. If gambling is a problem for you or someone you know, please seek professional help.",
         open_button: "Open the slot machine",
-        no_dashboard: "ℹ️ The website address is not configured. Ask the bot owner to set `DASHBOARD_URL`.",
+        no_dashboard:
+          "ℹ️ The website address is not configured. Ask the bot owner to set `DASHBOARD_URL`.",
       },
     },
     bank: {
@@ -796,7 +799,8 @@ export const en: TranslationSchema = {
         },
         slots: {
           title: "Slot Machine Settings",
-          description: "Configure the slot machine on the website. It only ever uses the server's virtual currency.",
+          description:
+            "Configure the slot machine on the website. It only ever uses the server's virtual currency.",
           fields: {
             status: {
               name: "Status",
@@ -817,7 +821,8 @@ export const en: TranslationSchema = {
             },
             warning: {
               name: "⚠️ Important",
-              value: "A game of chance with **virtual** currency only. The bot and the website remind players everywhere that it is not real gambling. Never trade the server currency for real money or real prizes: casinos on real money are harmful.",
+              value:
+                "A game of chance with **virtual** currency only. The bot and the website remind players everywhere that it is not real gambling. Never trade the server currency for real money or real prizes: casinos on real money are harmful.",
             },
           },
         },
@@ -1020,7 +1025,8 @@ export const en: TranslationSchema = {
         invalid_emoji: "Invalid emoji. Please enter a valid emoji.",
         invalid_number: "Invalid number. Please enter a valid number.",
         invalid_type: "Invalid type. Please enter 'percentage' or 'fixed'.",
-        slots_invalid: "Invalid values. The minimum bet must be at least 1, the maximum bet must not be lower than the minimum and not above {0}, and the pause must be between 1 and {1} seconds.",
+        slots_invalid:
+          "Invalid values. The minimum bet must be at least 1, the maximum bet must not be lower than the minimum and not above {0}, and the pause must be between 1 and {1} seconds.",
         invalid_date: "Invalid date format. Please use YYYY-MM-DD HH:MM format.",
         role_added: "Role {0} has been added to the shop for **{1}**!",
         role_removed: "Role has been removed from the shop.",
@@ -2321,32 +2327,49 @@ export const en: TranslationSchema = {
     disabled:
       "AI chat is turned off on this server. An administrator can turn it on with `/setting ai`.",
     channel_ignored: "AI chat is turned off in this channel.",
+    denied: {
+      blacklist:
+        "I don't talk to you. Not here, not anywhere. Only the creators of the bot can change that.",
+      global:
+        "I'm not talking to you on any server until {0}. You earned that, and the administrators of a server cannot lift it.",
+      roles:
+        "You can't talk to the AI on this server: your roles don't allow it. Ask the administrators of the server.",
+      ignoring: "I'm not talking to you right now. Maybe {0}.",
+    },
     usage: {
       title: "AI chat usage",
       description:
         "**Your messages**\n- This minute: **{0}** / {1}\n- Today: **{2}** / {3}\n\n**This server**\n- Today: **{4}** / {5}\n\nThe minute counter restarts every minute, the daily ones at 00:00 UTC.",
+      mood: {
+        hurt: "Amelia is hurt by you until {0}.",
+        ignoring: "Amelia is not talking to you on this server until {0}.",
+        global: "Amelia is not talking to you on any server until {0}.",
+        blacklist: "You are on Amelia's blacklist.",
+      },
     },
     reset: {
       success: "Done, I forgot the recent conversation in this channel.",
       no_permission: "You need the **Manage Messages** permission to do this.",
+      user_cleared: "Done, {0} is forgiven on this server.",
+      user_locked:
+        "I can't take that back from here: {0} is silenced by the bot itself on every server, and only the bot's administrators can lift it.",
     },
     setting: {
       title: "AI chat",
       description:
         "Amelia can chat with your members. She answers when she is mentioned or replied to, and to every message in the chat channels. She replies in the language of the person she talks to.",
       privacy:
-        "Messages addressed to her are processed by Google's Gemini API (free tier) to write the answer. Keep the AI turned off if your community should not use it.",
+        "Messages addressed to her are processed by the OpenAI API to write the answer. Keep the AI turned off if your community should not use it.",
       warning_no_key:
-        "⚠️ This bot has no API key, so the AI will not work until its owner sets `GEMINI_API_KEY`.",
+        "⚠️ This bot has no API key, so the AI will not work until its owner sets `OPENAI_API_KEY`.",
       premium_until: "💎 Premium until {0}",
       premium_forever: "💎 Premium, no end date",
       fields: {
         status: "Status",
-        model: "Model",
+        roles: "Roles",
         channels: "Chat channels",
         ignored: "Ignored channels",
         limits: "Limits",
-        persona: "Personality",
         memory: "Memory and pictures",
       },
       options: {
@@ -2355,54 +2378,30 @@ export const en: TranslationSchema = {
         images: "Pictures",
         code: "Code files",
         actions: "Admin actions",
+        moods: "Moods",
       },
       memory_count: "Notes kept about members: {0}",
       enabled: "✅ Enabled",
       disabled: "❌ Disabled",
       none: "None",
-      models: {
-        auto: "Automatic (31B, then 26B)",
-        "31b": "Gemma 4 31B",
-        "26b": "Gemma 4 26B",
-      },
       limits_format:
         "{0} per minute and {1} per day for each member\n{2} per day for the whole server",
-      persona_default: "Amelia's own personality",
+      roles_format: "Allowed: {0}\nNot allowed: {1}",
+      roles_everyone: "everyone",
       buttons: {
         enable: "Enable AI chat",
         disable: "Disable AI chat",
-        persona: "Personality",
+        roles: "Roles",
         limits: "Limits",
         memory_clear: "Forget all notes",
       },
       select_menus: {
-        model: {
-          placeholder: "Choose the model",
-          options: {
-            auto: {
-              label: "Automatic",
-              description: "31B first, 26B when the first one is busy",
-            },
-            "31b": {
-              label: "Gemma 4 31B",
-              description: "Smarter answers, a smaller daily quota",
-            },
-            "26b": {
-              label: "Gemma 4 26B",
-              description: "Faster answers, lighter on the quota",
-            },
-          },
-        },
+        roles_allow: { placeholder: "Roles that may talk to her (none: everyone)" },
+        roles_deny: { placeholder: "Roles that may not talk to her" },
         channels: { placeholder: "Chat channels: she answers every message here" },
         ignored: { placeholder: "Channels where she never answers" },
       },
       modals: {
-        persona: {
-          title: "Personality of the server",
-          label: "Extra instructions",
-          placeholder:
-            "For example: be a bit more formal, we are a study group. Leave empty for her own personality.",
-        },
         limits: {
           title: "AI chat limits",
           user_per_minute: "Messages per member per minute",
@@ -2411,8 +2410,9 @@ export const en: TranslationSchema = {
         },
       },
       messages: {
-        persona_saved: "Saved. She will follow these instructions from her next answer on.",
-        persona_reset: "Reset. She uses her own personality again.",
+        roles_panel:
+          "Choose the roles that may talk to the AI. If the first list is empty, everyone may. A role in the second list never may, and it wins. Administrators are never limited.",
+        roles_saved: "Saved.",
         limits_saved: "Limits saved.",
         limits_invalid: "Enter whole numbers within these bounds: {0}",
         memory_cleared: "Forgot {0} notes about the members of this server.",
@@ -2421,8 +2421,10 @@ export const en: TranslationSchema = {
     memory: {
       title: "What I remember about you",
       description: "Things you told me about yourself. Delete any you don't want me to keep.",
-      empty: "Nothing yet. If you tell me something lasting about yourself I may remember it, and I will react with 🧠 when I do.",
-      switched_off: "Long-term memory is switched off on this server, so I am not saving anything new.",
+      empty:
+        "Nothing yet. If you tell me something lasting about yourself I may remember it, and I will react with 🧠 when I do.",
+      switched_off:
+        "Long-term memory is switched off on this server, so I am not saving anything new.",
       forget_one: "Forget one note",
       forget_all: "Forget everything",
       forgot_all: "Done, I forgot {0} notes about you.",
@@ -2601,7 +2603,8 @@ export const en: TranslationSchema = {
     },
     check: {
       title: "Anti-scraper: {0}",
-      not_found: "The account is not in the database. Below are the signals from its profile, nothing is stored.",
+      not_found:
+        "The account is not in the database. Below are the signals from its profile, nothing is stored.",
       live: "Profile signals",
       none: "None",
       level: "Level",
@@ -2625,7 +2628,8 @@ export const en: TranslationSchema = {
     },
     report: {
       success: "🚩 Report on {0} recorded. Current level: **{1}** ({2})",
-      not_sharing: "Reports are only accepted from servers that take part in the shared database. Turn it on: `/antiscraper settings enabled:true share:true`",
+      not_sharing:
+        "Reports are only accepted from servers that take part in the shared database. Turn it on: `/antiscraper settings enabled:true share:true`",
       bot: "Bots cannot be reported",
       self: "You cannot report yourself",
     },
@@ -2653,9 +2657,11 @@ export const en: TranslationSchema = {
       link: "Details and appeal",
       explain: {
         clear: "The anti-scraper does not suspect your account of anything.",
-        watch: "The bot noticed signs that look like automated scraping. Nothing is restricted, the bot keeps watching.",
+        watch:
+          "The bot noticed signs that look like automated scraping. Nothing is restricted, the bot keeps watching.",
         high: "High suspicion: the moderators of protected servers are alerted when you join them.",
-        confirmed: "Administrators confirmed that the account scrapes servers. Protected servers may restrict your access.",
+        confirmed:
+          "Administrators confirmed that the account scrapes servers. Protected servers may restrict your access.",
         cleared: "The suspicions were reviewed and cleared by the administrators.",
       },
     },
@@ -2681,19 +2687,23 @@ export const en: TranslationSchema = {
     },
     honeypot: {
       channel_name: "giveaway-archive",
-      topic: "⚠️ Trap channel for bots. People have nothing to do here: do not react and do not press buttons, or the account gets reviewed.",
+      topic:
+        "⚠️ Trap channel for bots. People have nothing to do here: do not react and do not press buttons, or the account gets reviewed.",
       bait_title: "🎉 Discord Nitro giveaway",
       bait_text: "React with {0} or press the button below to enter. Winners in 24 hours.",
       bait_rules: "Giveaway rules: {0}",
       bait_footer: "⚠️ This is a trap for bots. People should not enter: the account gets reviewed.",
       button: "Enter",
-      reply: "This is a trap channel for bots, there is no giveaway. The moderators will be told. If you are a person and pressed it by mistake, tell them, and check the Account standing page on the website.",
-      created: "🪤 Trap created: {0}. Do not touch the bait yourself: the bot skips moderators and sends everyone else to review.",
+      reply:
+        "This is a trap channel for bots, there is no giveaway. The moderators will be told. If you are a person and pressed it by mistake, tell them, and check the Account standing page on the website.",
+      created:
+        "🪤 Trap created: {0}. Do not touch the bait yourself: the bot skips moderators and sends everyone else to review.",
       removed: "🪤 Trap removed",
       none: "There is no trap on this server",
       errors: {
         disabled: "Turn the anti-scraper on first: `/antiscraper settings enabled:true`",
-        permissions: "The bot needs: Manage Channels, Manage Roles, Manage Messages, Add Reactions and Embed Links",
+        permissions:
+          "The bot needs: Manage Channels, Manage Roles, Manage Messages, Add Reactions and Embed Links",
         exists: "There already is a trap. Remove it first to make a new one",
       },
     },
@@ -2764,16 +2774,19 @@ export const en: TranslationSchema = {
           description_label: "Description (optional)",
         },
         save: {
-          limit_reached: "You already have the maximum of {0} presets. Delete one first, or save under the name of an existing preset to overwrite it.",
+          limit_reached:
+            "You already have the maximum of {0} presets. Delete one first, or save under the name of an existing preset to overwrite it.",
           saved: "Preset **{0}** saved.",
           updated: "Preset **{0}** updated.",
           failed: "Could not save the preset, please try again later.",
-          channel_gone: "Your temporary channel is no longer available, so the preset was not saved.",
+          channel_gone:
+            "Your temporary channel is no longer available, so the preset was not saved.",
         },
         apply: {
           success: "Preset **{0}** applied to your channel.",
           partial: "Preset **{0}** applied, but some parts could not be changed: {1}.",
-          skipped: "{0} permission entries were skipped because the role or member no longer exists.",
+          skipped:
+            "{0} permission entries were skipped because the role or member no longer exists.",
           not_found: "This preset no longer exists.",
           failed: "Could not apply the preset, please try again later.",
           parts: {

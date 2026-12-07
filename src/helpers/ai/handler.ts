@@ -7,6 +7,7 @@ import {
 } from "../../types/helpers";
 import { t } from "../../i18n/helpers";
 import { Guild } from "../Guild";
+import { type AiDenial, checkAccess } from "./access";
 import { chat, type AiChatResult } from "./chat";
 import { isAiConfigured } from "./config";
 import { sanitizeReply, splitReply } from "./format";
@@ -30,6 +31,8 @@ export function normalizeAiSettings(stored: unknown): AiSettings {
     ...raw,
     channels: raw.channels ?? [],
     ignore_channels: raw.ignore_channels ?? [],
+    roles_allow: raw.roles_allow ?? [],
+    roles_deny: raw.roles_deny ?? [],
     limits: { ...DEFAULT_AI_LIMITS, ...(raw.limits ?? {}) },
     options: normalizeAiOptions(raw.options),
   };
@@ -70,6 +73,20 @@ export function describeFailure(
       return t(client, lang, "ai.failure.blocked");
     default:
       return t(client, lang, "ai.failure.error");
+  }
+}
+
+/** What to tell a member who is not let in, in the voice of the bot. */
+export function describeDenial(client: Client, lang: string, denial: AiDenial): string {
+  switch (denial.kind) {
+    case "blacklist":
+      return t(client, lang, "ai.denied.blacklist");
+    case "roles":
+      return t(client, lang, "ai.denied.roles");
+    case "global":
+      return t(client, lang, "ai.denied.global", inSeconds((denial.until - Date.now()) / 1000));
+    case "ignoring":
+      return t(client, lang, "ai.denied.ignoring", inSeconds((denial.until - Date.now()) / 1000));
   }
 }
 
@@ -193,6 +210,10 @@ export async function handleAiMessage(client: Client, message: Message, guild: G
   // Premium ended since the server turned the AI on: stay silent instead of nagging in chat.
   if (!(await hasAiAccess(message.guild.id))) return false;
 
+  // Who is let in: the blacklist, the roles of the server, and whether she is talking to them at all.
+  // In chat a member who is not let in gets silence; only `/ai ask` explains.
+  if (await checkAccess(message.member, settings)) return true;
+
   // An administrator may ask for changes; for everyone else the AI stays a chat. The check is
   // made here, on the member who wrote the message, and again when a plan is confirmed.
   const canAct =
@@ -293,6 +314,9 @@ export async function handleAiMessage(client: Client, message: Message, guild: G
 
   // Tell the member when something about them was kept, so a note never appears unseen.
   if (result.remembered > 0) await react(message, "🧠");
+
+  // After this answer she stops talking to them: one sign of it, then silence.
+  if (result.mood === "ignore") await react(message, "💢");
 
   return true;
 }

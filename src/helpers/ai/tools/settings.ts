@@ -1,7 +1,7 @@
 import type { Client } from "discord.js";
 import {
   AI_CAP_BOUNDS,
-  AI_PERSONA_MAX_LENGTH,
+  AI_MAX_ROLES,
   AUDIT_CATEGORIES,
   AUDIT_EVENT_KEYS,
   AUTOMOD_KINDS,
@@ -303,11 +303,15 @@ export const SECTIONS: Section[] = [
       { key: "ai.enabled", spec: bool },
       { key: "ai.channels", spec: aiChannels, note: "you answer every message there" },
       { key: "ai.ignore_channels", spec: aiChannels, note: "you never answer there" },
-      { key: "ai.model", spec: oneOf("auto", "31b", "26b") },
       {
-        key: "ai.persona",
-        spec: text(AI_PERSONA_MAX_LENGTH),
-        note: "extra instructions for your tone",
+        key: "ai.roles_allow",
+        spec: list(role(false), AI_MAX_ROLES),
+        note: "only members with one of these roles may talk to you; empty means everyone",
+      },
+      {
+        key: "ai.roles_deny",
+        spec: list(role(false), AI_MAX_ROLES),
+        note: "members with one of these roles may not talk to you; stronger than roles_allow",
       },
       {
         key: "ai.limits",
@@ -321,8 +325,15 @@ export const SECTIONS: Section[] = [
       {
         key: "ai.options",
         def: DEFAULT_AI_OPTIONS,
-        spec: obj({ short_term: bool, long_term: bool, images: bool, code: bool, actions: bool }),
-        note: "actions = these tools; switching it off ends this ability",
+        spec: obj({
+          short_term: bool,
+          long_term: bool,
+          images: bool,
+          code: bool,
+          actions: bool,
+          moods: bool,
+        }),
+        note: "actions = these tools; switching it off ends this ability. moods = you may take offence at rude members",
       },
     ],
     check: async (view) => {

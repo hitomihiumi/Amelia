@@ -1,6 +1,6 @@
 import { RedisService } from "../../database/redis";
 import { AI_MAX_INPUT_CHARS, AI_MEMORY_TTL_SECONDS, AI_MEMORY_TURNS } from "./config";
-import type { AiTurn } from "./gemini";
+import type { AiTurn } from "./openai";
 
 /**
  * Short-term memory, one per channel: the last few exchanges, so a reply can refer to what was
