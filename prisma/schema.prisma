@@ -165,6 +165,9 @@ model Guild {
   questSettings    Json @default("{\"enabled\":false,\"per_day\":3,\"reward\":200,\"bonus\":500,\"utc_offset\":0,\"types\":[\"messages\",\"voice_minutes\",\"work\",\"claim\",\"pay\",\"reactions\"]}")
   marriageSettings Json @default("{\"enabled\":false,\"cost\":0,\"divorce_cost\":0,\"role_id\":null,\"announce_channel\":null}")
 
+  // The RPG (docs/RPG.md): characters, gear and materials. One JSON column for its settings.
+  rpgSettings Json @default("{\"enabled\":false,\"fallback_cap\":20,\"starter_price\":300}")
+
   // AI chat
   aiEnabled        Boolean  @default(false)
   aiChannels       String[] @default([])
@@ -196,6 +199,9 @@ model Guild {
   quests       Quest[]
   questDays    QuestDay[]
   marriages    Marriage[]
+  rpgCharacters RpgCharacter[]
+  rpgItems      RpgItem[]
+  rpgMaterials  RpgMaterial[]
 
   @@index([id])
 }
@@ -810,4 +816,49 @@ model MarriageMember {
 
   @@unique([guildId, userId])
   @@index([marriageId])
+}
+
+// The RPG character of a member on one server (docs/RPG.md). Created on first use.
+model RpgCharacter {
+  id        String   @id @default(cuid())
+  guildId   String
+  userId    String // Discord user id
+  level     Int      @default(1)
+  xp        Int      @default(0) // towards the next level; keeps growing while the level is capped
+  createdAt DateTime @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId])
+}
+
+// One piece of gear. `key` is an entry of the catalog in code (`helpers/rpg/catalog.ts`).
+// `equippedSlot` is set while the item is worn; the unique index lets a member wear one item per slot,
+// whatever requests arrive together (NULLs do not collide).
+model RpgItem {
+  id           String   @id @default(cuid())
+  guildId      String
+  userId       String
+  key          String
+  upgrade      Int      @default(0)
+  equippedSlot String? // weapon | amulet | ring
+  createdAt    DateTime @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId, equippedSlot])
+  @@index([guildId, userId])
+}
+
+// A stack of a material (shards, cores). The migration adds `CHECK (qty >= 0)`.
+model RpgMaterial {
+  id      String @id @default(cuid())
+  guildId String
+  userId  String
+  key     String
+  qty     Int    @default(0)
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId, key])
 }

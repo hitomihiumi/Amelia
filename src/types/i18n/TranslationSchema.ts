@@ -2631,6 +2631,145 @@ export interface TranslationSchema {
     };
   };
 
+  rpg: {
+    title: string;
+    slots: {
+      weapon: string;
+      amulet: string;
+      ring: string;
+    };
+    rarities: {
+      common: string;
+      rare: string;
+      epic: string;
+      legendary: string;
+    };
+    materials: {
+      shards: string;
+      cores: string;
+    };
+    statline: {
+      weapon: string;
+      amulet: string;
+      ring: string;
+    };
+    items: {
+      weapon_common_1: string;
+      weapon_common_2: string;
+      weapon_common_3: string;
+      weapon_rare_1: string;
+      weapon_rare_2: string;
+      weapon_rare_3: string;
+      weapon_epic_1: string;
+      weapon_epic_2: string;
+      weapon_epic_3: string;
+      weapon_legendary_1: string;
+      weapon_legendary_2: string;
+      weapon_legendary_3: string;
+      amulet_common_1: string;
+      amulet_common_2: string;
+      amulet_common_3: string;
+      amulet_rare_1: string;
+      amulet_rare_2: string;
+      amulet_rare_3: string;
+      amulet_epic_1: string;
+      amulet_epic_2: string;
+      amulet_epic_3: string;
+      amulet_legendary_1: string;
+      amulet_legendary_2: string;
+      amulet_legendary_3: string;
+      ring_common_1: string;
+      ring_common_2: string;
+      ring_common_3: string;
+      ring_rare_1: string;
+      ring_rare_2: string;
+      ring_rare_3: string;
+      ring_epic_1: string;
+      ring_epic_2: string;
+      ring_epic_3: string;
+      ring_legendary_1: string;
+      ring_legendary_2: string;
+      ring_legendary_3: string;
+    };
+    messages: {
+      disabled: string;
+      not_yours: string;
+      not_found: string;
+      equipped: string;
+      unequipped: string;
+      level_too_low: string;
+      busy: string;
+      upgraded: string;
+      max: string;
+      insufficient_coins: string;
+      insufficient_materials: string;
+      sold: string;
+      sell_equipped: string;
+      overflow: string;
+      bought: string;
+      full: string;
+      unknown: string;
+      bot: string;
+    };
+    character: {
+      title: string;
+      level: string;
+      cap: string;
+      xp: string;
+      empty: string;
+      attack: string;
+      crit: string;
+      luck: string;
+      hit: string;
+      gear: string;
+      stats: string;
+    };
+    inventory: {
+      title: string;
+      empty: string;
+      page: string;
+      wealth: string;
+      select: string;
+      worn: string;
+      detail: {
+        slot: string;
+        rarity: string;
+        upgrade: string;
+        bonus: string;
+        bonus_next: string;
+        requirement: string;
+        cost: string;
+        max: string;
+        worn: string;
+        yes: string;
+        no: string;
+      };
+      buttons: {
+        equip: string;
+        unequip: string;
+        upgrade: string;
+        sell: string;
+        sell_confirm: string;
+        cancel: string;
+        back: string;
+        prev: string;
+        next: string;
+      };
+      sell_question: string;
+    };
+    armory: {
+      title: string;
+      description: string;
+      select: string;
+    };
+    settings: {
+      title: string;
+      status: string;
+      fallback_cap: string;
+      starter_price: string;
+    };
+  };
+
   anti_scraper: {
     levels: {
       clear: string;

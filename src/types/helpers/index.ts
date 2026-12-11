@@ -16,3 +16,4 @@ export * from "./NormalizeUtil";
 export * from "./TransferSchema";
 export * from "./QuestSchema";
 export * from "./MarriageSchema";
+export * from "./RpgSchema";

@@ -167,6 +167,13 @@ Their data lives in tables of its own, used straight through Prisma: `Transfer`,
 used inside `prisma.$transaction`. See [TRANSFERS.md](./TRANSFERS.md), [QUESTS.md](./QUESTS.md) and
 [MARRIAGE.md](./MARRIAGE.md).
 
+#### RPG
+
+`Guild.rpgSettings` (`normalizeRpgSettings`, read with `readRpgSettings`) and the tables `RpgCharacter`
+(`level`, `xp`, one per member per server), `RpgItem` (a piece of gear: `key` from the catalog in code, `upgrade`
+0–10, `equippedSlot` unique per member and slot) and `RpgMaterial` (stacks of `shards` and `cores`). `CHECK`
+constraints keep materials, levels and upgrades in range. See [RPG.md](./RPG.md).
+
 ### Redis Namespaces
 
 #### user_temp (24h TTL, refreshed on write)
