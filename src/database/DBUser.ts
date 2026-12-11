@@ -80,6 +80,16 @@ const TIMEOUT_PATHS = new Set([
 ]);
 
 /**
+ * The number printed on the balance card of a member: the start of both ids and eight random digits.
+ * Every code that creates a `User` row needs one (the column is required).
+ */
+export function newBalanceNumber(guildId: string, userId: string): string {
+  const digits = (count: number) =>
+    Array.from({ length: count }, () => Math.floor(Math.random() * 10)).join("");
+  return `${guildId.slice(0, 4)} ${userId.slice(0, 4)} ${digits(4)} ${digits(4)}`;
+}
+
+/**
  * Database User wrapper with type-safe access.
  * All schema paths live in PostgreSQL; only temp.* paths are served by TempCache (Redis).
  */
@@ -114,7 +124,7 @@ export class DBUser {
       create: {
         userId: this.user.id,
         guildId: this.guild.id,
-        balanceNumber: `${this.guild.id.slice(0, 4)} ${this.user.id.slice(0, 4)} ${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)} ${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}${Math.floor(Math.random() * 10)}`,
+        balanceNumber: newBalanceNumber(this.guild.id, this.user.id),
       },
     });
 

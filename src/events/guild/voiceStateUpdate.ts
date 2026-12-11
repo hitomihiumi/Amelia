@@ -2,6 +2,7 @@ import { Client, VoiceState, ChannelType } from "discord.js";
 import { Guild, User } from "../../helpers";
 import { AuditLogger, channelMention } from "../../helpers/audit";
 import { Levels } from "../../types/helpers";
+import { trackQuest } from "../../helpers/quests";
 import { awardLevelRole, getNextLevelXP, userLevelIgnoreCheck } from "../../handlers/functions";
 
 const VOICE_XP_BASE_MIN = 2;
@@ -167,6 +168,7 @@ async function awardVoiceXP(startTime: number, user: User, levelS: Levels) {
   if (timeDiffMs < MINIMUM_VOICE_TIME_MS) return;
 
   const timeMinutes = timeDiffMs / 1000 / 60;
+  trackQuest(user.guild.id, user.user.id, "voice_minutes", timeMinutes);
   const baseXP =
     Math.floor(Math.random() * (VOICE_XP_BASE_MAX - VOICE_XP_BASE_MIN + 1)) + VOICE_XP_BASE_MIN;
   const addedXP = Math.round(baseXP * timeMinutes * VOICE_XP_MULTIPLIER);

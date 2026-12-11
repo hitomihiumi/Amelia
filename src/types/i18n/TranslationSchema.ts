@@ -2479,6 +2479,364 @@ export interface TranslationSchema {
   };
 
   // Events
+  extras: {
+    on: string;
+    off: string;
+    none: string;
+    unlimited: string;
+    saved: string;
+    unchanged: string;
+    no_permission: string;
+    not_member: string;
+    role_unusable: string;
+    channel_unusable: string;
+  };
+  transfers: {
+    messages: {
+      disabled: string;
+      self: string;
+      bot: string;
+      invalid_amount: string;
+      too_small: string;
+      too_large: string;
+      daily_limit: string;
+      insufficient: string;
+      overflow: string;
+      success: string;
+    };
+    fields: {
+      fee: string;
+      balance: string;
+      limit_left: string;
+    };
+    settings: {
+      title: string;
+      status: string;
+      min: string;
+      max: string;
+      fee: string;
+      daily_limit: string;
+    };
+  };
+  quests: {
+    title: string;
+    types: {
+      messages: string;
+      voice_minutes: string;
+      work: string;
+      claim: string;
+      pay: string;
+      reactions: string;
+    };
+    embed: {
+      reset: string;
+      reward: string;
+      bonus: string;
+      streak: string;
+      streak_next: string;
+      claimed: string;
+      done: string;
+      claim_button: string;
+      none: string;
+    };
+    messages: {
+      disabled: string;
+      claimed: string;
+      bonus: string;
+      streak_bonus: string;
+      nothing: string;
+      overflow: string;
+      not_yours: string;
+      stale: string;
+    };
+    settings: {
+      title: string;
+      status: string;
+      per_day: string;
+      reward: string;
+      bonus: string;
+      streak_percent: string;
+      streak_days: string;
+      utc_offset: string;
+      types: string;
+      type_names: {
+        messages: string;
+        voice_minutes: string;
+        work: string;
+        claim: string;
+        pay: string;
+        reactions: string;
+      };
+    };
+  };
+  marriage: {
+    messages: {
+      disabled: string;
+      self: string;
+      bot: string;
+      proposer_married: string;
+      target_married: string;
+      insufficient: string;
+      propose: string;
+      propose_cost: string;
+      expires: string;
+      expired: string;
+      declined: string;
+      accepted: string;
+      not_for_you: string;
+    };
+    buttons: {
+      accept: string;
+      decline: string;
+      divorce: string;
+      keep: string;
+    };
+    divorce: {
+      not_married: string;
+      confirm: string;
+      confirm_cost: string;
+      insufficient: string;
+      done: string;
+      kept: string;
+      not_yours: string;
+      expired: string;
+    };
+    info: {
+      title: string;
+      single: string;
+      pair: string;
+      single_self: string;
+      since: string;
+      together: string;
+      next: string;
+      next_value: string;
+      days: string;
+    };
+    duration: {
+      year: string;
+      month: string;
+      day: string;
+    };
+    milestone: {
+      title: string;
+      text: string;
+    };
+    settings: {
+      title: string;
+      status: string;
+      cost: string;
+      divorce_cost: string;
+      role: string;
+      channel: string;
+    };
+  };
+
+  rpg: {
+    title: string;
+    slots: {
+      weapon: string;
+      amulet: string;
+      ring: string;
+    };
+    rarities: {
+      common: string;
+      rare: string;
+      epic: string;
+      legendary: string;
+    };
+    materials: {
+      shards: string;
+      cores: string;
+    };
+    statline: {
+      weapon: string;
+      amulet: string;
+      ring: string;
+    };
+    items: {
+      weapon_common_1: string;
+      weapon_common_2: string;
+      weapon_common_3: string;
+      weapon_rare_1: string;
+      weapon_rare_2: string;
+      weapon_rare_3: string;
+      weapon_epic_1: string;
+      weapon_epic_2: string;
+      weapon_epic_3: string;
+      weapon_legendary_1: string;
+      weapon_legendary_2: string;
+      weapon_legendary_3: string;
+      amulet_common_1: string;
+      amulet_common_2: string;
+      amulet_common_3: string;
+      amulet_rare_1: string;
+      amulet_rare_2: string;
+      amulet_rare_3: string;
+      amulet_epic_1: string;
+      amulet_epic_2: string;
+      amulet_epic_3: string;
+      amulet_legendary_1: string;
+      amulet_legendary_2: string;
+      amulet_legendary_3: string;
+      ring_common_1: string;
+      ring_common_2: string;
+      ring_common_3: string;
+      ring_rare_1: string;
+      ring_rare_2: string;
+      ring_rare_3: string;
+      ring_epic_1: string;
+      ring_epic_2: string;
+      ring_epic_3: string;
+      ring_legendary_1: string;
+      ring_legendary_2: string;
+      ring_legendary_3: string;
+    };
+    messages: {
+      disabled: string;
+      not_yours: string;
+      not_found: string;
+      equipped: string;
+      unequipped: string;
+      level_too_low: string;
+      busy: string;
+      upgraded: string;
+      max: string;
+      insufficient_coins: string;
+      insufficient_materials: string;
+      sold: string;
+      sell_equipped: string;
+      overflow: string;
+      bought: string;
+      full: string;
+      unknown: string;
+      bot: string;
+    };
+    character: {
+      title: string;
+      level: string;
+      cap: string;
+      xp: string;
+      empty: string;
+      attack: string;
+      crit: string;
+      luck: string;
+      hit: string;
+      gear: string;
+      stats: string;
+    };
+    inventory: {
+      title: string;
+      empty: string;
+      page: string;
+      wealth: string;
+      select: string;
+      worn: string;
+      detail: {
+        slot: string;
+        rarity: string;
+        upgrade: string;
+        bonus: string;
+        bonus_next: string;
+        requirement: string;
+        cost: string;
+        max: string;
+        worn: string;
+        yes: string;
+        no: string;
+      };
+      buttons: {
+        equip: string;
+        unequip: string;
+        upgrade: string;
+        sell: string;
+        sell_confirm: string;
+        cancel: string;
+        back: string;
+        prev: string;
+        next: string;
+      };
+      sell_question: string;
+    };
+    armory: {
+      title: string;
+      description: string;
+      select: string;
+    };
+    settings: {
+      title: string;
+      status: string;
+      fallback_cap: string;
+      starter_price: string;
+    };
+  };
+
+  boss: {
+    tiers: {
+      light: string;
+      medium: string;
+      heavy: string;
+    };
+    builtin: {
+      slime: string;
+      golem: string;
+      dragon: string;
+    };
+    messages: {
+      disabled: string;
+      no_boss_now: string;
+      spawned: string;
+      stopped: string;
+      active: string;
+      no_boss: string;
+      no_channel: string;
+      no_permission: string;
+    };
+    card: {
+      left_hm: string;
+      left_m: string;
+      defeated: string;
+      fled: string;
+      stopped: string;
+      empty: string;
+    };
+    embed: {
+      leaves: string;
+      top: string;
+      nobody: string;
+      feed: string;
+      feed_hit: string;
+      feed_crit: string;
+      pool: string;
+      participants: string;
+      appeared: string;
+      your_damage: string;
+    };
+    result: {
+      won: string;
+      escaped: string;
+      won_text: string;
+      escaped_text: string;
+      last_hit: string;
+      more: string;
+      none: string;
+      role: string;
+      role_text: string;
+      paid: string;
+    };
+    settings: {
+      title: string;
+      status: string;
+      channel: string;
+      ping_role: string;
+      reward_role: string;
+      days: string;
+      schedule: string;
+      no_schedule: string;
+      more: string;
+      more_text: string;
+    };
+  };
+
   anti_scraper: {
     levels: {
       clear: string;

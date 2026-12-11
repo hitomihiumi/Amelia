@@ -2,6 +2,7 @@ import { SlashCommand } from "../../types/helpers";
 import { Client, CommandInteraction, EmbedBuilder, MessageFlagsBitField } from "discord.js";
 import { defaultPermissions, Guild, User } from "../../helpers";
 import { t } from "../../i18n/helpers";
+import { trackQuest } from "../../helpers/quests";
 
 module.exports = {
   name: "work",
@@ -66,6 +67,7 @@ module.exports = {
     const currentBalance = await user.get("economy.balance.wallet");
     await user.set("economy.balance.wallet", currentBalance + reward);
     await user.set("economy.timeout.work", now);
+    trackQuest(interaction.guild.id, interaction.user.id, "work");
 
     // Random work message
     const workMessages = getWorkMessages(lang);

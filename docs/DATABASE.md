@@ -153,6 +153,34 @@ Shape of a `presets.jtc` entry (JSON-safe, permission bitfields are decimal stri
 Stored values are validated on every read (`sanitizePresets` in `src/helpers/jtcPresets.ts`); malformed
 entries are dropped. Saving under an existing name overwrites that preset in place.
 
+#### Transfers, quests and marriage
+
+Their settings are one JSON column each on `Guild` (`transferSettings`, `questSettings`,
+`marriageSettings`), read with `normalizeTransferSettings` / `normalizeQuestSettings` /
+`normalizeMarriageSettings`: a stored value is repaired on every read, so an old or hand-edited row never
+breaks a command. They are not paths of `Guild.get`: read them through the helpers
+(`readTransferSettings`, `readQuestInfo`, `readMarriageSettings`).
+
+Their data lives in tables of its own, used straight through Prisma: `Transfer`, `Quest`, `QuestDay`,
+`Marriage` and `MarriageMember`. Every statement that moves money goes through `src/helpers/wallet.ts`
+(`debitWallet`, `creditWallet`): conditional `UPDATE`s that cannot overdraw a wallet or overflow it, to be
+used inside `prisma.$transaction`. See [TRANSFERS.md](./TRANSFERS.md), [QUESTS.md](./QUESTS.md) and
+[MARRIAGE.md](./MARRIAGE.md).
+
+#### RPG
+
+`Guild.rpgSettings` (`normalizeRpgSettings`, read with `readRpgSettings`) and the tables `RpgCharacter`
+(`level`, `xp`, one per member per server), `RpgItem` (a piece of gear: `key` from the catalog in code, `upgrade`
+0–10, `equippedSlot` unique per member and slot) and `RpgMaterial` (stacks of `shards` and `cores`). `CHECK`
+constraints keep materials, levels and upgrades in range. See [RPG.md](./RPG.md).
+
+#### Raid boss
+
+`Guild.bossSettings` (`normalizeBossSettings`, read with `readBossSettings`), `Guild.bossLastSlot` (the schedule slot
+sent last) and the tables `BossDef` (bosses a server made), `BossFight` (a partial unique index allows one `active`
+fight per server), `BossDamage`, `BossReward` (what was paid) and `BossRoleGrant` (roles to take back). The active-
+member counter lives in Redis (`boss:active:<guild>:<day>`, HyperLogLog, 8-day TTL). See [BOSS.md](./BOSS.md).
+
 ### Redis Namespaces
 
 #### user_temp (24h TTL, refreshed on write)
