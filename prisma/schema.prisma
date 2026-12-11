@@ -159,6 +159,12 @@ model Guild {
   auditCategories     Json     @default("{}")
   auditEvents         Json     @default("{}")
 
+  // Transfers between members (docs/TRANSFERS.md), daily quests (docs/QUESTS.md) and marriages
+  // (docs/MARRIAGE.md). One JSON column per feature, read through the `normalize*` helpers.
+  transferSettings Json @default("{\"enabled\":false,\"min_amount\":1,\"max_amount\":0,\"fee_percent\":0,\"daily_limit\":0}")
+  questSettings    Json @default("{\"enabled\":false,\"per_day\":3,\"reward\":200,\"bonus\":500,\"utc_offset\":0,\"types\":[\"messages\",\"voice_minutes\",\"work\",\"claim\",\"pay\",\"reactions\"]}")
+  marriageSettings Json @default("{\"enabled\":false,\"cost\":0,\"divorce_cost\":0,\"role_id\":null,\"announce_channel\":null}")
+
   // AI chat
   aiEnabled        Boolean  @default(false)
   aiChannels       String[] @default([])
@@ -186,6 +192,10 @@ model Guild {
   webhooks    GuildWebhook[]
   aiMemories  AiMemory[]
   bannerImages BannerImage[]
+  transfers    Transfer[]
+  quests       Quest[]
+  questDays    QuestDay[]
+  marriages    Marriage[]
 
   @@index([id])
 }
@@ -722,4 +732,82 @@ model ScraperBeaconHit {
   beacon ScraperBeacon @relation(fields: [beaconId], references: [id], onDelete: Cascade)
 
   @@index([beaconId, createdAt])
+}
+
+// A transfer of money between two members (`/pay`). The log doubles as the source of the daily limit.
+model Transfer {
+  id        String   @id @default(cuid())
+  guildId   String
+  fromId    String // Discord user id of the sender
+  toId      String // Discord user id of the receiver
+  amount    Int // taken from the sender
+  fee       Int // kept by the server (burnt): the receiver gets amount - fee
+  createdAt DateTime @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, fromId, createdAt])
+  @@index([guildId, toId, createdAt])
+}
+
+// One quest of a member for one day. The quests of a day are drawn from a seed (docs/QUESTS.md),
+// so a day is created lazily and a repeated creation is harmless (`@@unique`).
+model Quest {
+  id        String    @id @default(cuid())
+  guildId   String
+  userId    String // Discord user id
+  day       String // `YYYY-MM-DD` in the time zone of the server's quest settings
+  slot      Int
+  type      String // messages | voice_minutes | work | claim | pay | reactions
+  target    Int
+  progress  Int       @default(0)
+  reward    Int
+  claimedAt DateTime?
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId, day, slot])
+  @@index([guildId, userId, day])
+  @@index([day])
+}
+
+// The state of a whole day of quests: the bonus for finishing all of them.
+model QuestDay {
+  id             String    @id @default(cuid())
+  guildId        String
+  userId         String
+  day            String
+  bonus          Int // what finishing the whole day pays, fixed when the day is created
+  bonusClaimedAt DateTime?
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId, day])
+  @@index([day])
+}
+
+// A marriage of two members of a server. The members live in `MarriageMember`, whose
+// `@@unique([guildId, userId])` is what makes a member marry at most once per server.
+model Marriage {
+  id            String   @id @default(cuid())
+  guildId       String
+  marriedAt     DateTime @default(now())
+  lastMilestone Int      @default(0) // the last milestone (days together) announced
+
+  guild   Guild            @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  members MarriageMember[]
+
+  @@index([guildId])
+}
+
+model MarriageMember {
+  id         String @id @default(cuid())
+  marriageId String
+  guildId    String
+  userId     String // Discord user id
+
+  marriage Marriage @relation(fields: [marriageId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId])
+  @@index([marriageId])
 }

@@ -2479,6 +2479,153 @@ export interface TranslationSchema {
   };
 
   // Events
+  extras: {
+    on: string;
+    off: string;
+    none: string;
+    unlimited: string;
+    saved: string;
+    unchanged: string;
+    no_permission: string;
+    not_member: string;
+    role_unusable: string;
+    channel_unusable: string;
+  };
+  transfers: {
+    messages: {
+      disabled: string;
+      self: string;
+      bot: string;
+      invalid_amount: string;
+      too_small: string;
+      too_large: string;
+      daily_limit: string;
+      insufficient: string;
+      overflow: string;
+      success: string;
+    };
+    fields: {
+      fee: string;
+      balance: string;
+      limit_left: string;
+    };
+    settings: {
+      title: string;
+      status: string;
+      min: string;
+      max: string;
+      fee: string;
+      daily_limit: string;
+    };
+  };
+  quests: {
+    title: string;
+    types: {
+      messages: string;
+      voice_minutes: string;
+      work: string;
+      claim: string;
+      pay: string;
+      reactions: string;
+    };
+    embed: {
+      reset: string;
+      reward: string;
+      bonus: string;
+      claimed: string;
+      done: string;
+      claim_button: string;
+      none: string;
+    };
+    messages: {
+      disabled: string;
+      claimed: string;
+      bonus: string;
+      nothing: string;
+      overflow: string;
+      not_yours: string;
+      stale: string;
+    };
+    settings: {
+      title: string;
+      status: string;
+      per_day: string;
+      reward: string;
+      bonus: string;
+      utc_offset: string;
+      types: string;
+      type_names: {
+        messages: string;
+        voice_minutes: string;
+        work: string;
+        claim: string;
+        pay: string;
+        reactions: string;
+      };
+    };
+  };
+  marriage: {
+    messages: {
+      disabled: string;
+      self: string;
+      bot: string;
+      proposer_married: string;
+      target_married: string;
+      insufficient: string;
+      propose: string;
+      propose_cost: string;
+      expires: string;
+      expired: string;
+      declined: string;
+      accepted: string;
+      not_for_you: string;
+    };
+    buttons: {
+      accept: string;
+      decline: string;
+      divorce: string;
+      keep: string;
+    };
+    divorce: {
+      not_married: string;
+      confirm: string;
+      confirm_cost: string;
+      insufficient: string;
+      done: string;
+      kept: string;
+      not_yours: string;
+      expired: string;
+    };
+    info: {
+      title: string;
+      single: string;
+      pair: string;
+      single_self: string;
+      since: string;
+      together: string;
+      next: string;
+      next_value: string;
+      days: string;
+    };
+    duration: {
+      year: string;
+      month: string;
+      day: string;
+    };
+    milestone: {
+      title: string;
+      text: string;
+    };
+    settings: {
+      title: string;
+      status: string;
+      cost: string;
+      divorce_cost: string;
+      role: string;
+      channel: string;
+    };
+  };
+
   anti_scraper: {
     levels: {
       clear: string;

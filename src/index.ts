@@ -28,6 +28,7 @@ import { prisma, DatabaseService, RedisService } from "./database";
 import { emojis } from "./emoji/emojis";
 import { markOffline } from "./handlers/statusHeartbeat";
 import { iconsMap } from "./helpers/assetsMap";
+import { flushQuestProgress } from "./helpers/quests";
 
 foldersCheck();
 
@@ -143,6 +144,8 @@ client.holder = {
     "joinToCreate",
     "moderationScheduler",
     "antiScraper",
+    "questTracker",
+    "marriageScheduler",
     "statusHeartbeat",
     "guildStats",
     "serverBanner",
@@ -176,6 +179,9 @@ const shutdown = async (signal: string) => {
   try {
     // Tell the website the bot is going down before the connections close.
     await markOffline(client);
+
+    // Write the quest progress counted since the last flush.
+    await flushQuestProgress().catch(() => {});
 
     // Disconnect from Redis
     await RedisService.disconnect();
