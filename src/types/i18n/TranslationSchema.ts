@@ -2770,6 +2770,73 @@ export interface TranslationSchema {
     };
   };
 
+  boss: {
+    tiers: {
+      light: string;
+      medium: string;
+      heavy: string;
+    };
+    builtin: {
+      slime: string;
+      golem: string;
+      dragon: string;
+    };
+    messages: {
+      disabled: string;
+      no_boss_now: string;
+      spawned: string;
+      stopped: string;
+      active: string;
+      no_boss: string;
+      no_channel: string;
+      no_permission: string;
+    };
+    card: {
+      left_hm: string;
+      left_m: string;
+      defeated: string;
+      fled: string;
+      stopped: string;
+      empty: string;
+    };
+    embed: {
+      leaves: string;
+      top: string;
+      nobody: string;
+      feed: string;
+      feed_hit: string;
+      feed_crit: string;
+      pool: string;
+      participants: string;
+      appeared: string;
+      your_damage: string;
+    };
+    result: {
+      won: string;
+      escaped: string;
+      won_text: string;
+      escaped_text: string;
+      last_hit: string;
+      more: string;
+      none: string;
+      role: string;
+      role_text: string;
+      paid: string;
+    };
+    settings: {
+      title: string;
+      status: string;
+      channel: string;
+      ping_role: string;
+      reward_role: string;
+      days: string;
+      schedule: string;
+      no_schedule: string;
+      more: string;
+      more_text: string;
+    };
+  };
+
   anti_scraper: {
     levels: {
       clear: string;

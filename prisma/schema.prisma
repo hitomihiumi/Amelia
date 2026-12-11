@@ -168,6 +168,11 @@ model Guild {
   // The RPG (docs/RPG.md): characters, gear and materials. One JSON column for its settings.
   rpgSettings Json @default("{\"enabled\":false,\"fallback_cap\":20,\"starter_price\":300}")
 
+  // The raid boss (docs/BOSS.md): its settings, and the schedule slot spawned last (a column of its
+  // own, so saving the settings never overwrites it).
+  bossSettings Json    @default("{}")
+  bossLastSlot String?
+
   // AI chat
   aiEnabled        Boolean  @default(false)
   aiChannels       String[] @default([])
@@ -202,6 +207,9 @@ model Guild {
   rpgCharacters RpgCharacter[]
   rpgItems      RpgItem[]
   rpgMaterials  RpgMaterial[]
+  bossDefs      BossDef[]
+  bossFights    BossFight[]
+  bossRoleGrants BossRoleGrant[]
 
   @@index([id])
 }
@@ -861,4 +869,90 @@ model RpgMaterial {
   guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@unique([guildId, userId, key])
+}
+
+// A boss made by a server (the built-in ones live in code). `image` is a picture cut for the card, or null.
+model BossDef {
+  id        String   @id @default(cuid())
+  guildId   String
+  name      String
+  tier      String // light | medium | heavy
+  baseHp    Int // the HP at 20 active members
+  pool      Int // the coins paid out when it falls
+  image     Bytes?
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@index([guildId])
+}
+
+// One fight. The migration adds a partial unique index: at most one `active` fight per server.
+// `status` is active | won | escaped | stopped; the first change away from `active` is one conditional UPDATE.
+model BossFight {
+  id            String    @id @default(cuid())
+  guildId       String
+  bossKey       String // a built-in key or `def:<BossDef.id>`
+  name          String
+  tier          String
+  maxHp         Int
+  hp            Int
+  pool          Int
+  status        String    @default("active")
+  endsAt        DateTime
+  channelId     String?
+  messageId     String?
+  lastHitUserId String?
+  rewardedAt    DateTime? // set by the conditional UPDATE that pays the rewards: they are paid once
+  createdAt     DateTime  @default(now())
+  endedAt       DateTime?
+
+  guild   Guild         @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  damage  BossDamage[]
+  rewards BossReward[]
+
+  @@index([guildId, status])
+}
+
+model BossDamage {
+  id      String @id @default(cuid())
+  fightId String
+  userId  String
+  damage  Int    @default(0)
+  hits    Int    @default(0)
+
+  fight BossFight @relation(fields: [fightId], references: [id], onDelete: Cascade)
+
+  @@unique([fightId, userId])
+}
+
+model BossReward {
+  id        String   @id @default(cuid())
+  fightId   String
+  userId    String
+  coins     Int      @default(0)
+  shards    Int      @default(0)
+  cores     Int      @default(0)
+  xp        Int      @default(0)
+  itemKey   String?
+  createdAt DateTime @default(now())
+
+  fight BossFight @relation(fields: [fightId], references: [id], onDelete: Cascade)
+
+  @@unique([fightId, userId])
+}
+
+// A role given to the best fighter for a while; the scheduler takes it back at `expiresAt`.
+model BossRoleGrant {
+  id        String   @id @default(cuid())
+  guildId   String
+  userId    String
+  roleId    String
+  expiresAt DateTime
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId, roleId])
+  @@index([expiresAt])
 }

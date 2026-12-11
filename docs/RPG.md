@@ -1,9 +1,8 @@
 # RPG
 
 A small RPG on every server: a character with a level, three slots of gear, materials and upgrades. Off by
-default; a server turns it on with `/setting rpg`. The bosses that give out the experience, the better gear and
-the materials come in the next stage (see [RPG_BOSS.md](./RPG_BOSS.md)); until then the armory is the only
-source of gear.
+default; a server turns it on with `/setting rpg`. The raid boss ([BOSS.md](./BOSS.md)) gives out the experience, the
+shards and cores and the better gear; the armory sells the common starter gear.
 
 | Command            | What it does                                                                    |
 | ------------------ | ------------------------------------------------------------------------------- |

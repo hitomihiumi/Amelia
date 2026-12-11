@@ -21,7 +21,7 @@ import {
   upgradeCost,
 } from "./rules";
 
-type Tx = Prisma.TransactionClient;
+export type Tx = Prisma.TransactionClient;
 
 /** Thrown inside a transaction to undo everything it did so far. */
 class Rollback<T> extends Error {
@@ -41,7 +41,7 @@ async function transact<T extends { ok: boolean }>(work: (tx: Tx) => Promise<T>)
 }
 
 /** One member's gear, level and materials change one at a time. */
-async function lockMember(tx: Tx, guildId: string, userId: string): Promise<void> {
+export async function lockMember(tx: Tx, guildId: string, userId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`rpg:${guildId}:${userId}`}))`;
 }
 
@@ -103,19 +103,27 @@ export async function grantXp(
   userId: string,
   gained: number,
 ): Promise<{ level: number; xp: number; levelsGained: number }> {
-  return prisma.$transaction(async (tx) => {
-    await lockMember(tx, guildId, userId);
-    const cap = await levelCapFor(tx, guildId, userId);
-    const character = await ensureCharacter(tx, guildId, userId);
-    const next = applyXp(character.level, character.xp, gained, cap);
-    if (next.level !== character.level || next.xp !== character.xp) {
-      await tx.rpgCharacter.update({
-        where: { id: character.id },
-        data: { level: next.level, xp: next.xp },
-      });
-    }
-    return next;
-  });
+  return prisma.$transaction((tx) => grantXpIn(tx, guildId, userId, gained));
+}
+
+/** `grantXp` inside the caller's transaction (the boss pays everybody in one). */
+export async function grantXpIn(
+  tx: Tx,
+  guildId: string,
+  userId: string,
+  gained: number,
+): Promise<{ level: number; xp: number; levelsGained: number }> {
+  await lockMember(tx, guildId, userId);
+  const cap = await levelCapFor(tx, guildId, userId);
+  const character = await ensureCharacter(tx, guildId, userId);
+  const next = applyXp(character.level, character.xp, gained, cap);
+  if (next.level !== character.level || next.xp !== character.xp) {
+    await tx.rpgCharacter.update({
+      where: { id: character.id },
+      data: { level: next.level, xp: next.xp },
+    });
+  }
+  return next;
 }
 
 export interface Sheet {

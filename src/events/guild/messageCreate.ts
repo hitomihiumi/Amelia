@@ -12,6 +12,7 @@ import { t } from "../../i18n/helpers";
 import { announceLevelUp } from "../../helpers/levelAnnouncement";
 import { handleAiMessage } from "../../helpers/ai";
 import { MIN_MESSAGE_LENGTH, trackQuest } from "../../helpers/quests";
+import { trackBossMessage } from "../../helpers/boss/tracker";
 
 module.exports = async (client: Client, message: Message) => {
   if (message.author.bot) return;
@@ -36,6 +37,9 @@ module.exports = async (client: Client, message: Message) => {
     if (message.content.trim().length >= MIN_MESSAGE_LENGTH) {
       trackQuest(message.guild.id, message.author.id, "messages");
     }
+
+    // Hurts the raid boss of the server when there is one (the filters are in the tracker).
+    trackBossMessage(message);
 
     // Runs next to the level system, so a slow answer never holds back the XP.
     handleAiMessage(client, message, guild).catch((error) =>
