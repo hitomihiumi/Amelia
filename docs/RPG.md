@@ -79,3 +79,6 @@ Tables `RpgCharacter`, `RpgItem`, `RpgMaterial` (see [DATABASE.md](./DATABASE.md
 
 Tests: `test/rpg.rules.test.ts`, `test/rpg.card.test.ts` and, with `AMELIA_TEST_DATABASE_URL`, `test/rpg.db.test.ts`
 (concurrent purchases, upgrades, sales, experience).
+
+The RPG settings (enable, level cap, starter price) are also on the **RPG** page of the dashboard; see
+[BOSS.md](./BOSS.md#dashboard).

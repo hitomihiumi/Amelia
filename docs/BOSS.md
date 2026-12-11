@@ -149,3 +149,18 @@ Differences from the spec: the picture of a custom boss is stored in `BossDef.im
 Tests: `test/boss.rules.test.ts`, `test/boss.card.test.ts`, and with `AMELIA_TEST_DATABASE_URL` `test/boss.db.test.ts`
 (one fight per server, many members hitting at once, a kill against the deadline, one payout among many, a full
 inventory and a full wallet).
+
+## Dashboard
+
+Three pages in the **Engagement** section of the dashboard (repository `Amelia-dashboard`):
+
+- **RPG** (`/rpg`): enable, the level cap without the level system, the price of starter gear.
+- **Raid boss** (`/boss`): every setting from `Guild.bossSettings` — channel, ping role, duration, schedule (days, hour,
+  UTC offset), what counts as a hit (channel allow/deny lists, role deny list, cooldown, minimum length, per-member cap),
+  reward shares (must add up to 100), escape share, participation threshold, reward role, update interval.
+- **Bosses** (`/bosses`): switch the built-in bosses on and off and manage custom bosses (name, tier, HP, pool, picture,
+  on/off). The limit is 3 custom bosses, 10 with Premium; it is checked again in a transaction on the server.
+  Pictures are cut to 440×440 and stored as WebP in `BossDef.image`.
+
+The dashboard keeps its own copy of the settings validation (`src/lib/db/types/Boss.ts`); both sides clamp values to the
+same ranges, so a hand-edited row cannot break a fight.
