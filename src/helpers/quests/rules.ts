@@ -117,3 +117,29 @@ export function progressBar(progress: number, target: number, length = 10): stri
   const filled = target <= 0 ? length : Math.min(length, Math.floor((progress / target) * length));
   return "▰".repeat(filled) + "▱".repeat(length - filled);
 }
+
+/** The day before `day` (`YYYY-MM-DD`). */
+export function previousDay(day: string): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * How many days in a row, ending the day before `today`, a member finished the whole day.
+ * `finished` may list the days in any order; days at or after `today` and repeats are ignored.
+ */
+export function streakBefore(finished: Iterable<string>, today: string): number {
+  const days = new Set(finished);
+  let streak = 0;
+  for (let day = previousDay(today); days.has(day); day = previousDay(day)) streak++;
+  return streak;
+}
+
+/** What the streak adds to the bonus of the day: `percent` of it for each earlier day, up to `maxDays` days. */
+export function streakBonusFor(
+  bonus: number,
+  streak: number,
+  settings: Pick<QuestSettings, "streak_percent" | "streak_max_days">,
+): number {
+  const days = Math.min(Math.max(0, streak), settings.streak_max_days);
+  return Math.floor((bonus * days * settings.streak_percent) / 100);
+}

@@ -32,6 +32,10 @@ export interface QuestSettings {
   utc_offset: number;
   /** The kinds of quests that may be drawn. */
   types: QuestType[];
+  /** Extra bonus, in percent, for every earlier day in a row on which the whole day was finished. 0 = no streaks. */
+  streak_percent: number;
+  /** How many earlier days count towards the streak bonus. */
+  streak_max_days: number;
 }
 
 export const QUEST_LIMITS = {
@@ -39,6 +43,8 @@ export const QUEST_LIMITS = {
   reward: { min: 1, max: 1_000_000 },
   bonus: { min: 0, max: 10_000_000 },
   utc_offset: { min: -12, max: 14 },
+  streak_percent: { min: 0, max: 100 },
+  streak_max_days: { min: 1, max: 30 },
 };
 
 export const DEFAULT_QUEST_SETTINGS: QuestSettings = {
@@ -48,6 +54,8 @@ export const DEFAULT_QUEST_SETTINGS: QuestSettings = {
   bonus: 500,
   utc_offset: 0,
   types: [...QUEST_TYPES],
+  streak_percent: 10,
+  streak_max_days: 7,
 };
 
 /** Fills the gaps of a stored value and keeps the numbers in range. */
@@ -73,5 +81,17 @@ export function normalizeQuestSettings(raw: unknown): QuestSettings {
       defaults.utc_offset,
     ),
     types: types.length > 0 ? types : [...QUEST_TYPES],
+    streak_percent: clampInt(
+      value.streak_percent,
+      limits.streak_percent.min,
+      limits.streak_percent.max,
+      defaults.streak_percent,
+    ),
+    streak_max_days: clampInt(
+      value.streak_max_days,
+      limits.streak_max_days.min,
+      limits.streak_max_days.max,
+      defaults.streak_max_days,
+    ),
   };
 }

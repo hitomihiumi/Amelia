@@ -262,12 +262,26 @@ describe(
 
         await prisma.quest.update({ where: { id: first.id }, data: { progress: first.target } });
         const part = await quests.claimQuests(QUEST_GUILD, u, info(), NOW);
-        assert.deepEqual(part, { ok: true, claimed: 1, reward: first.reward, bonus: 0 });
+        assert.deepEqual(part, {
+          ok: true,
+          claimed: 1,
+          reward: first.reward,
+          bonus: 0,
+          streak: 0,
+          streakBonus: 0,
+        });
         assert.equal(await walletOf(u, QUEST_GUILD), first.reward);
 
         await prisma.quest.update({ where: { id: second.id }, data: { progress: second.target } });
         const rest = await quests.claimQuests(QUEST_GUILD, u, info(), NOW);
-        assert.deepEqual(rest, { ok: true, claimed: 1, reward: second.reward, bonus: 50 });
+        assert.deepEqual(rest, {
+          ok: true,
+          claimed: 1,
+          reward: second.reward,
+          bonus: 50,
+          streak: 0,
+          streakBonus: 0,
+        });
         assert.equal(await walletOf(u, QUEST_GUILD), first.reward + second.reward + 50);
 
         assert.deepEqual(await quests.claimQuests(QUEST_GUILD, u, info(), NOW), {
@@ -302,6 +316,47 @@ describe(
         assert.equal((await questsOf(u)).filter((q) => q.claimedAt).length, 0);
         const day = await prisma.questDay.findFirst({ where: { guildId: QUEST_GUILD, userId: u } });
         assert.equal(day?.bonusClaimedAt, null);
+      });
+
+      /** Finish and claim a whole day, `n` days after `NOW`. */
+      const playDay = async (u: string, n: number, over: Record<string, unknown> = {}) => {
+        const at = NOW + n * 24 * 3600_000;
+        const day = await quests.ensureQuestDay(QUEST_GUILD, u, info(over), at);
+        await finish(u, day);
+        return quests.claimQuests(QUEST_GUILD, u, info(over), at);
+      };
+      const streakPart = (result: Awaited<ReturnType<typeof quests.claimQuests>>) =>
+        result.ok ? [result.streak, result.streakBonus] : result;
+
+      test("days in a row add to the bonus, a missed day starts it over", async () => {
+        const u = user(120);
+        const over = { streak_percent: 10, streak_max_days: 7 };
+        assert.deepEqual(streakPart(await playDay(u, 0, over)), [0, 0]);
+        assert.deepEqual(streakPart(await playDay(u, 1, over)), [1, 5]); // 10 % of 50
+        assert.deepEqual(streakPart(await playDay(u, 2, over)), [2, 10]);
+        assert.deepEqual(streakPart(await playDay(u, 4, over)), [0, 0]); // day 3 was missed
+        assert.deepEqual(streakPart(await playDay(u, 5, over)), [1, 5]);
+      });
+
+      test("the streak bonus stops growing at the limit and is paid with the day", async () => {
+        const u = user(121);
+        const over = { streak_percent: 20, streak_max_days: 2 };
+        await playDay(u, 0, over);
+        await playDay(u, 1, over);
+        await playDay(u, 2, over);
+        const before = await walletOf(u, QUEST_GUILD);
+        const fourth = await playDay(u, 3, over);
+        assert.deepEqual(streakPart(fourth), [3, 20]); // 2 days count: 2 × 20 % of 50
+        if (!fourth.ok) throw new Error("not paid");
+        assert.equal((await walletOf(u, QUEST_GUILD)) - before, fourth.reward + 50 + 20);
+      });
+
+      test("a server that turns streaks off pays no extra, and the streak is still counted", async () => {
+        const u = user(122);
+        await playDay(u, 0, { streak_percent: 0 });
+        assert.deepEqual(streakPart(await playDay(u, 1, { streak_percent: 0 })), [1, 0]);
+        const view = await quests.getQuestDay(QUEST_GUILD, u, info(), NOW + 2 * 24 * 3600_000);
+        assert.equal(view.streak, 2);
       });
 
       test("yesterday's quests cannot be claimed today", async () => {

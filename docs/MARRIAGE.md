@@ -6,7 +6,7 @@ Members marry each other on a server. Off by default; a server turns it on with 
 | ----------------- | ------------------------------------------------------------------------------------- |
 | `/marry user`     | Asks a member to marry you. They answer with buttons within 10 minutes.               |
 | `/divorce`        | Asks you to confirm, then ends your marriage.                                         |
-| `/marriage [user]`| Shows who a member is married to, since when, for how long and the next milestone.    |
+| `/marriage [user]`| Shows a card of the couple: since when, for how long and how far the next milestone is. |
 | `/setting marriage` | Shows and changes the settings below.                                               |
 
 The three are top-level commands (the `social` category is `standalone`, like `mod`).
@@ -38,6 +38,16 @@ Stored in `Guild.marriageSettings` (`normalizeMarriageSettings`).
 - Only the member who was asked can answer a proposal, and only the one who ran `/divorce` can confirm it.
   Buttons expire after 10 minutes and carry the ids (`I_marry:answer|proposer|target|accept`), so they
   survive a restart.
+
+## The card
+
+`/marriage` answers with a picture (`helpers/canvas/MarriageCard.tsx`) made like the profile, rank and balance
+cards: two avatars, the names, a heart, the date, the time together and a bar to the next milestone
+(`milestoneProgress`). The colours and the background picture are the ones the member who was asked about
+chose for their **profile card** (`custom.profile`), or the default ones for
+someone who has left the server. If the card cannot be drawn the command falls back to the text embed.
+`scripts/canvas/marriage.ts` renders a sample (`npx tsx scripts/canvas/marriage.ts out.png [avatar]`).
+The font has no Ukrainian `і`/`ї`/`є`/`ґ`: such letters in a name are shown as a box, like on the other cards.
 
 ## Milestones
 

@@ -1,17 +1,42 @@
 import type { SlashCommand } from "../../types/helpers";
-import { type ChatInputCommandInteraction, type Client, EmbedBuilder } from "discord.js";
+import {
+  AttachmentBuilder,
+  type ChatInputCommandInteraction,
+  type Client,
+  EmbedBuilder,
+} from "discord.js";
 import { defaultPermissions, Guild } from "../../helpers";
 import {
   findMarriage,
   formatTogether,
+  milestoneProgress,
   nextMilestone,
   partnerOf,
   readMarriageSettings,
   togetherFor,
 } from "../../helpers/marriage";
+import { loadCardBackground } from "../../helpers/canvas/cardBackground";
+import { MarriageCard } from "../../helpers/canvas/MarriageCard";
+import { defaultDisplayOptions, type ProfileCardDisplayOptions } from "../../types/helpers";
 import { t } from "../../i18n/helpers";
 
 const DAY_MS = 86_400_000;
+
+/** The colours of the profile of a member; the default ones for someone who has left the server. */
+async function profileColors(
+  client: Client,
+  interaction: ChatInputCommandInteraction,
+  userId: string,
+): Promise<ProfileCardDisplayOptions> {
+  try {
+    await interaction.guild?.members.fetch(userId); // puts the member in the cache the lookup needs
+    return (await new Guild(client, interaction.guild!)
+      .getUser(userId)
+      .get("custom.profile")) as ProfileCardDisplayOptions;
+  } catch {
+    return { ...defaultDisplayOptions.profile, color: null, bio: null, icons: [] };
+  }
+}
 
 module.exports = {
   name: "marriage",
@@ -63,6 +88,45 @@ module.exports = {
     const together = togetherFor(marriage.marriedAt, new Date());
     const next = nextMilestone(together.totalDays);
     const nextAt = Math.floor((marriage.marriedAt.getTime() + next * DAY_MS) / 1000);
+
+    // The card is drawn in the profile colours of the member who was asked about.
+    try {
+      const partner = await client.users.fetch(partnerId).catch(() => null);
+      const displayOptions = await profileColors(client, interaction, subject.id);
+      const date = new Intl.DateTimeFormat(lang, { dateStyle: "long", timeZone: "UTC" });
+
+      const buffer = await new MarriageCard({
+        left: {
+          avatar: subject.displayAvatarURL({ size: 256, extension: "png" }),
+          name: subject.globalName || subject.username,
+          username: subject.username,
+        },
+        right: {
+          avatar: (partner ?? subject).displayAvatarURL({ size: 256, extension: "png" }),
+          name: partner ? partner.globalName || partner.username : partnerId,
+          username: partner ? partner.username : partnerId,
+        },
+        labels: {
+          title: t(client, lang, "marriage.info.title"),
+          since: t(client, lang, "marriage.info.since"),
+          sinceValue: date.format(marriage.marriedAt),
+          togetherValue: formatTogether(client, lang, together),
+          next: `${t(client, lang, "marriage.info.next")}: ${t(client, lang, "marriage.info.next_value", next)}`,
+          nextValue: `${together.totalDays} / ${next}`,
+        },
+        progress: milestoneProgress(together.totalDays),
+        displayOptions,
+        background: await loadCardBackground(displayOptions, subject.id, "profile"),
+      }).render();
+
+      return await interaction.editReply({
+        files: [new AttachmentBuilder(buffer, { name: "marriage.png" })],
+        allowedMentions: { parse: [] },
+      });
+    } catch (error) {
+      // A card that cannot be drawn must not leave the member without an answer.
+      console.error("[Marriage] Could not draw the card:", error);
+    }
 
     const embed = new EmbedBuilder()
       .setColor(client.holder.colors.default)

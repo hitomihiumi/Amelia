@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import {
   checkProposal,
   isFreshMilestone,
+  milestoneProgress,
   milestonesUpTo,
   nextMilestone,
   pendingMilestone,
+  previousMilestone,
   togetherFor,
 } from "../src/helpers/marriage/rules";
 import {
@@ -131,5 +133,29 @@ test("on any pair of dates the parts are sane and add up to the total", () => {
     assert.equal(result.totalDays, Math.floor((to.getTime() - from.getTime()) / 86_400_000));
     // The parts never claim more time than has passed.
     assert.ok(result.years * 365 + result.months * 28 + result.days <= result.totalDays + 1);
+  }
+});
+
+test("the previous milestone is the last one reached", () => {
+  assert.equal(previousMilestone(0), 0);
+  assert.equal(previousMilestone(6), 0);
+  assert.equal(previousMilestone(7), 7);
+  assert.equal(previousMilestone(364), 180);
+  assert.equal(previousMilestone(365), 365);
+  assert.equal(previousMilestone(500), 365);
+  assert.equal(previousMilestone(800), 730);
+});
+
+test("progress to the next milestone stays between 0 and 1 and grows with the days", () => {
+  assert.equal(milestoneProgress(0), 0);
+  assert.equal(milestoneProgress(7), 0, "just reached a milestone: the next stretch starts");
+  assert.ok(Math.abs(milestoneProgress(18) - 11 / 23) < 1e-9);
+  let last = -1;
+  for (let days = 0; days < 3000; days++) {
+    const value = milestoneProgress(days);
+    assert.ok(value >= 0 && value < 1, `day ${days}: ${value}`);
+    const reset = days > 0 && milestonesUpTo(days).includes(days);
+    if (!reset) assert.ok(value >= last, `day ${days} went back`);
+    last = value;
   }
 });

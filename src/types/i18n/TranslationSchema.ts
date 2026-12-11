@@ -2532,6 +2532,8 @@ export interface TranslationSchema {
       reset: string;
       reward: string;
       bonus: string;
+      streak: string;
+      streak_next: string;
       claimed: string;
       done: string;
       claim_button: string;
@@ -2541,6 +2543,7 @@ export interface TranslationSchema {
       disabled: string;
       claimed: string;
       bonus: string;
+      streak_bonus: string;
       nothing: string;
       overflow: string;
       not_yours: string;
@@ -2552,6 +2555,8 @@ export interface TranslationSchema {
       per_day: string;
       reward: string;
       bonus: string;
+      streak_percent: string;
+      streak_days: string;
       utc_offset: string;
       types: string;
       type_names: {

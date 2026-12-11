@@ -1,5 +1,6 @@
 import type { Quest } from "@prisma/client";
 import { prisma } from "../../database/prisma";
+import type { Prisma } from "@prisma/client";
 import { normalizeTransferSettings } from "../../types/helpers/TransferSchema";
 import {
   normalizeQuestSettings,
@@ -7,7 +8,15 @@ import {
   type QuestType,
 } from "../../types/helpers/QuestSchema";
 import { creditWallet } from "../wallet";
-import { availableQuestTypes, dayKey, drawQuests, nextResetMs, type QuestFeatures } from "./rules";
+import {
+  availableQuestTypes,
+  dayKey,
+  drawQuests,
+  nextResetMs,
+  streakBefore,
+  streakBonusFor,
+  type QuestFeatures,
+} from "./rules";
 
 /** The settings of a server together with what else it has switched on. */
 export interface QuestGuildInfo {
@@ -103,11 +112,34 @@ export async function ensureQuestDay(
   return day;
 }
 
+type Db = Pick<typeof prisma, "questDay">;
+
+/** Days in a row that ended on the day before `today` with the bonus of the whole day paid out. */
+export async function getStreak(
+  db: Db | Prisma.TransactionClient,
+  guildId: string,
+  userId: string,
+  today: string,
+): Promise<number> {
+  const rows = await db.questDay.findMany({
+    where: { guildId, userId, bonusClaimedAt: { not: null }, day: { lt: today } },
+    orderBy: { day: "desc" },
+    take: 366,
+    select: { day: true },
+  });
+  return streakBefore(
+    rows.map((row) => row.day),
+    today,
+  );
+}
+
 export interface QuestDayView {
   day: string;
   quests: Quest[];
   bonus: number;
   bonusClaimed: boolean;
+  /** Days in a row before today on which the whole day was finished. */
+  streak: number;
   /** When the next quests appear, in milliseconds. */
   resetsAt: number;
 }
@@ -120,9 +152,10 @@ export async function getQuestDay(
   now = Date.now(),
 ): Promise<QuestDayView> {
   const day = await ensureQuestDay(guildId, userId, info, now);
-  const [quests, questDay] = await Promise.all([
+  const [quests, questDay, streak] = await Promise.all([
     prisma.quest.findMany({ where: { guildId, userId, day }, orderBy: { slot: "asc" } }),
     prisma.questDay.findUnique({ where: { guildId_userId_day: { guildId, userId, day } } }),
+    getStreak(prisma, guildId, userId, day),
   ]);
 
   return {
@@ -130,6 +163,7 @@ export async function getQuestDay(
     quests,
     bonus: questDay?.bonus ?? info.settings.bonus,
     bonusClaimed: questDay?.bonusClaimedAt != null,
+    streak,
     resetsAt: nextResetMs(now, info.settings.utc_offset),
   };
 }
@@ -151,7 +185,14 @@ export async function addQuestProgress(
 }
 
 export type ClaimResult =
-  | { ok: true; claimed: number; reward: number; bonus: number }
+  | {
+      ok: true;
+      claimed: number;
+      reward: number;
+      bonus: number;
+      streak: number;
+      streakBonus: number;
+    }
   | { ok: false; error: "nothing" | "overflow" };
 
 class ClaimOverflow extends Error {}
@@ -182,6 +223,8 @@ export async function claimQuests(
       const open = await tx.quest.count({ where: { guildId, userId, day, claimedAt: null } });
 
       let bonus = 0;
+      let streak = 0;
+      let streakBonus = 0;
       if (total > 0 && open === 0) {
         const bonusRows = await tx.$queryRaw<{ bonus: number }[]>`
           UPDATE "QuestDay"
@@ -190,15 +233,20 @@ export async function claimQuests(
             AND "bonusClaimedAt" IS NULL
           RETURNING "bonus"`;
         bonus = bonusRows[0]?.bonus ?? 0;
+        if (bonusRows.length > 0) {
+          streak = await getStreak(tx, guildId, userId, day);
+          streakBonus = streakBonusFor(bonus, streak, info.settings);
+        }
       }
 
       const reward = rows.reduce((sum, row) => sum + row.reward, 0);
       if (rows.length === 0 && bonus === 0) return { ok: false, error: "nothing" };
 
-      if (reward + bonus > 0 && !(await creditWallet(tx, guildId, userId, reward + bonus))) {
+      const payout = reward + bonus + streakBonus;
+      if (payout > 0 && !(await creditWallet(tx, guildId, userId, payout))) {
         throw new ClaimOverflow();
       }
-      return { ok: true, claimed: rows.length, reward, bonus };
+      return { ok: true, claimed: rows.length, reward, bonus, streak, streakBonus };
     })
     .catch((error) => {
       if (error instanceof ClaimOverflow) return { ok: false, error: "overflow" } as ClaimResult;

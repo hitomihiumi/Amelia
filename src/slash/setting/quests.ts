@@ -136,6 +136,30 @@ module.exports = {
         uk: "Зсув від UTC у годинах, з якого починається день сервера",
       },
     },
+    {
+      name: "streak_percent",
+      description: "Bonus per day in a row on which every quest was finished, in percent (0 = off)",
+      type: "INTEGER",
+      required: false,
+      min: QUEST_LIMITS.streak_percent.min,
+      max: QUEST_LIMITS.streak_percent.max,
+      local: {
+        ru: "Надбавка к бонусу за каждый день серии, в процентах (0 — выключить)",
+        uk: "Надбавка до бонусу за кожен день серії, у відсотках (0 — вимкнути)",
+      },
+    },
+    {
+      name: "streak_days",
+      description: "How many days of a streak count towards the bonus",
+      type: "INTEGER",
+      required: false,
+      min: QUEST_LIMITS.streak_max_days.min,
+      max: QUEST_LIMITS.streak_max_days.max,
+      local: {
+        ru: "Сколько дней серии учитывается в надбавке",
+        uk: "Скільки днів серії враховується в надбавці",
+      },
+    },
     ...TYPE_OPTIONS.map((option) => ({
       name: option.name,
       description: option.description,
@@ -173,6 +197,8 @@ module.exports = {
       reward: pick(options.getInteger("reward"), current.reward),
       bonus: pick(options.getInteger("bonus"), current.bonus),
       utc_offset: pick(options.getInteger("utc_offset"), current.utc_offset),
+      streak_percent: pick(options.getInteger("streak_percent"), current.streak_percent),
+      streak_max_days: pick(options.getInteger("streak_days"), current.streak_max_days),
       types: [...types],
     });
 
@@ -199,6 +225,17 @@ module.exports = {
             { name: t(client, lang, "quests.settings.reward"), value: money(emoji, next.reward) },
             { name: t(client, lang, "quests.settings.bonus"), value: money(emoji, next.bonus) },
             { name: t(client, lang, "quests.settings.utc_offset"), value: offset },
+            {
+              name: t(client, lang, "quests.settings.streak_percent"),
+              value:
+                next.streak_percent > 0
+                  ? `+${next.streak_percent}%`
+                  : t(client, lang, "extras.none"),
+            },
+            {
+              name: t(client, lang, "quests.settings.streak_days"),
+              value: String(next.streak_max_days),
+            },
             {
               name: t(client, lang, "quests.settings.types"),
               value: next.types

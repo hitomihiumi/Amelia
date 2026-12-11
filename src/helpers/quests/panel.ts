@@ -6,7 +6,7 @@ import {
   EmbedBuilder,
 } from "discord.js";
 import { t } from "../../i18n/helpers";
-import { isQuestType } from "../../types/helpers/QuestSchema";
+import { isQuestType, type QuestSettings } from "../../types/helpers/QuestSchema";
 import { money } from "../money";
 import { progressBar } from "./rules";
 import type { QuestDayView } from "./service";
@@ -21,6 +21,7 @@ export function questPanel(
   view: QuestDayView,
   userId: string,
   emoji: string,
+  settings: Pick<QuestSettings, "streak_percent" | "streak_max_days">,
 ): { embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[] } {
   const lines = view.quests.map((quest) => {
     const done = quest.progress >= quest.target;
@@ -45,6 +46,20 @@ export function questPanel(
     lines.push(
       `${view.bonusClaimed ? "✅" : "🌟"} ${t(client, lang, "quests.embed.bonus", money(emoji, view.bonus))}`,
     );
+  }
+
+  if (settings.streak_percent > 0) {
+    // After the bonus is paid the streak includes today and the message looks at tomorrow.
+    const days = view.streak + (view.bonusClaimed ? 1 : 0);
+    if (days > 0) {
+      const percentOf = (n: number) =>
+        Math.min(n, settings.streak_max_days) * settings.streak_percent;
+      lines.push(
+        view.bonusClaimed
+          ? t(client, lang, "quests.embed.streak_next", days, percentOf(days))
+          : t(client, lang, "quests.embed.streak", view.streak, percentOf(view.streak)),
+      );
+    }
   }
 
   const reset = t(client, lang, "quests.embed.reset", `<t:${Math.floor(view.resetsAt / 1000)}:R>`);

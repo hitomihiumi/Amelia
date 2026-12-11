@@ -17,6 +17,8 @@ you pass.
 | bonus      | `bonus` (for finishing all of them)                          | 500     | 0 – 10 000 000 |
 | utc_offset | `utc_offset` (hours from UTC where the server's day starts) | 0       | -12 – 14      |
 | types      | `messages` `voice` `work` `claim` `pay` `reactions`          | all     | at least one  |
+| streak_percent  | `streak_percent` (extra bonus per day in a row, 0 = off) | 10      | 0 – 100       |
+| streak_max_days | `streak_days` (days of the streak that count)            | 7       | 1 – 30        |
 
 ## The quests
 
@@ -82,6 +84,19 @@ Messages and reactions are throttled per member (see the table), so spamming ear
 bonus is marked the same way when the last quest is claimed, and the wallet is credited with the total. Pressing the
 button twice at once pays once; a wallet that cannot hold the reward rolls everything back.
 
+## Streaks
+
+Finishing and claiming **all** quests of a day (the day's bonus is paid) extends the member's streak. When
+the bonus is paid, the streak is the number of days in a row, ending **yesterday**, whose bonus was paid
+(`getStreak`, `streakBefore`), and the bonus grows by `streak_percent` of itself for each of those days, up to
+`streak_max_days`: with the defaults (500 bonus, 10 % per day, 7 days) the third day in a row pays
+500 + 100 = 600 and from the eighth day on 500 + 350 = 850. A missed day, or a day that was finished but not
+claimed before it ended, starts over. `/eco quests` shows the streak and what it adds; `streak_percent` 0
+switches the extra off (the streak is still counted, so turning it back on loses nothing).
+
+The streak is read from `QuestDay.bonusClaimedAt`, so a cleanup of old days must keep at least the
+last 366 days.
+
 ## Tables
 
 - `Quest` — one quest of a member for one day: `guildId`, `userId`, `day` (`YYYY-MM-DD`), `slot`, `type`,
@@ -95,5 +110,5 @@ before starting the bot.
 
 ## Tests
 
-`test/quests.rules.test.ts` covers the drawing, days and rewards; `test/economy.db.test.ts` covers claiming
+`test/quests.rules.test.ts` covers the drawing, days, rewards and streaks; `test/economy.db.test.ts` covers claiming
 (including pressing the button many times at once) and the tracker against a real PostgreSQL.

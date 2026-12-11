@@ -63,6 +63,19 @@ export function nextMilestone(days: number): number {
   return (Math.floor(days / YEAR_DAYS) + 1) * YEAR_DAYS;
 }
 
+/** The last milestone reached after `days` of marriage (`0` before the first one). */
+export function previousMilestone(days: number): number {
+  const list = milestonesUpTo(days);
+  return list.length > 0 ? list[list.length - 1] : 0;
+}
+
+/** How far a couple is from one milestone to the next, from 0 to 1. */
+export function milestoneProgress(days: number): number {
+  const from = previousMilestone(days);
+  const to = nextMilestone(days);
+  return Math.min(1, Math.max(0, (days - from) / (to - from)));
+}
+
 /**
  * The milestone to announce now: the latest one reached that was not announced yet, or `null`.
  * Several reached at once (the bot was off for a while) collapse into the latest.

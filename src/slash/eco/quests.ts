@@ -43,6 +43,8 @@ module.exports = {
     }
 
     const emoji = await currencyEmoji(client, guild);
-    await interaction.editReply(questPanel(client, lang, view, interaction.user.id, emoji));
+    await interaction.editReply(
+      questPanel(client, lang, view, interaction.user.id, emoji, info.settings),
+    );
   },
 } as SlashCommand;

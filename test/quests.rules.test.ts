@@ -10,6 +10,9 @@ import {
   progressBar,
   rewardFor,
   seededRandom,
+  previousDay,
+  streakBefore,
+  streakBonusFor,
 } from "../src/helpers/quests/rules";
 import {
   DEFAULT_QUEST_SETTINGS,
@@ -36,6 +39,17 @@ test("a stored value is repaired", () => {
   assert.equal(fixed.bonus, 0);
   assert.equal(fixed.utc_offset, 14);
   assert.deepEqual(fixed.types, ["pay"], "unknown and repeated types are dropped");
+});
+
+test("streak settings are repaired, and old settings without them get the defaults", () => {
+  const old = normalizeQuestSettings({ enabled: true, per_day: 2 });
+  assert.equal(old.streak_percent, DEFAULT_QUEST_SETTINGS.streak_percent);
+  assert.equal(old.streak_max_days, DEFAULT_QUEST_SETTINGS.streak_max_days);
+
+  const fixed = normalizeQuestSettings({ streak_percent: 900, streak_max_days: 0 });
+  assert.equal(fixed.streak_percent, 100);
+  assert.equal(fixed.streak_max_days, 1);
+  assert.equal(normalizeQuestSettings({ streak_percent: 0 }).streak_percent, 0, "0 turns it off");
 });
 
 test("an empty or broken list of types falls back to every type", () => {
@@ -154,4 +168,36 @@ test("the progress bar fills in whole cells and never overflows", () => {
   assert.equal(progressBar(10, 10), "▰▰▰▰▰▰▰▰▰▰");
   assert.equal(progressBar(99, 10), "▰▰▰▰▰▰▰▰▰▰");
   assert.equal(progressBar(0, 0), "▰▰▰▰▰▰▰▰▰▰");
+});
+
+test("the day before crosses month and year borders", () => {
+  assert.equal(previousDay("2026-03-01"), "2026-02-28");
+  assert.equal(previousDay("2024-03-01"), "2024-02-29");
+  assert.equal(previousDay("2027-01-01"), "2026-12-31");
+});
+
+test("a streak counts the days in a row that end yesterday", () => {
+  const days = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"];
+  assert.equal(streakBefore(days, "2026-12-11"), 4);
+  assert.equal(streakBefore([...days].reverse(), "2026-12-11"), 4, "order does not matter");
+  assert.equal(streakBefore(days, "2026-12-12"), 0, "yesterday is missing");
+  assert.equal(
+    streakBefore(["2026-12-11", "2026-12-12"], "2026-12-11"),
+    0,
+    "today and later are ignored",
+  );
+  assert.equal(streakBefore(["2026-12-10", "2026-12-08"], "2026-12-11"), 1, "a gap ends it");
+  assert.equal(streakBefore([], "2026-12-11"), 0);
+});
+
+test("the streak bonus is a share of the bonus per day, up to a limit", () => {
+  const rules = { streak_percent: 10, streak_max_days: 3 };
+  assert.equal(streakBonusFor(500, 0, rules), 0);
+  assert.equal(streakBonusFor(500, 1, rules), 50);
+  assert.equal(streakBonusFor(500, 3, rules), 150);
+  assert.equal(streakBonusFor(500, 30, rules), 150);
+  assert.equal(streakBonusFor(5, 1, rules), 0, "rounds down");
+  assert.equal(streakBonusFor(500, 5, { ...rules, streak_percent: 0 }), 0);
+  assert.equal(streakBonusFor(0, 5, rules), 0);
+  assert.equal(streakBonusFor(500, -2, rules), 0);
 });

@@ -49,7 +49,9 @@ module.exports = {
     const emoji = await currencyEmoji(client, guild);
 
     const view = await getQuestDay(interaction.guild.id, interaction.user.id, info);
-    await interaction.editReply(questPanel(client, lang, view, interaction.user.id, emoji));
+    await interaction.editReply(
+      questPanel(client, lang, view, interaction.user.id, emoji, info.settings),
+    );
 
     if (!result.ok) {
       const key =
@@ -71,6 +73,17 @@ module.exports = {
     ];
     if (result.bonus > 0) {
       lines.push(t(client, lang, "quests.messages.bonus", money(emoji, result.bonus)));
+    }
+    if (result.streakBonus > 0) {
+      lines.push(
+        t(
+          client,
+          lang,
+          "quests.messages.streak_bonus",
+          result.streak,
+          money(emoji, result.streakBonus),
+        ),
+      );
     }
     await interaction.followUp({
       embeds: [client.holder.embed.success(lang, lines.join("\n"))],
