@@ -72,3 +72,7 @@ Both are removed with the server (and the members with their marriage). Apply
 `test/marriage.rules.test.ts` covers the durations (including a property test over thousands of date pairs),
 milestones and proposal rules; `test/economy.db.test.ts` covers the database rules, including weddings that
 race for the same member.
+
+## Dashboard
+
+The website has a page for these settings (Engagement → `/dashboard/<server>/marriage`, repository Amelia-dashboard). It writes the same JSON column; the types are mirrored in `src/lib/db/types/Community.ts` there, so keep both copies in sync when a setting is added.

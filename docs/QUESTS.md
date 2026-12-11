@@ -112,3 +112,7 @@ before starting the bot.
 
 `test/quests.rules.test.ts` covers the drawing, days, rewards and streaks; `test/economy.db.test.ts` covers claiming
 (including pressing the button many times at once) and the tracker against a real PostgreSQL.
+
+## Dashboard
+
+The website has a page for these settings (Engagement → `/dashboard/<server>/quests`, repository Amelia-dashboard). It writes the same JSON column; the types are mirrored in `src/lib/db/types/Community.ts` there, so keep both copies in sync when a setting is added.

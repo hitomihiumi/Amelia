@@ -57,3 +57,7 @@ Any refusal leaves both wallets untouched.
 
 `test/transfers.rules.test.ts` covers the rules. `test/economy.db.test.ts` runs the money against a real
 PostgreSQL, including transfers sent at the same moment (see the header of that file for how to run it).
+
+## Dashboard
+
+The website has a page for these settings (Engagement → `/dashboard/<server>/transfers`, repository Amelia-dashboard). It writes the same JSON column; the types are mirrored in `src/lib/db/types/Community.ts` there, so keep both copies in sync when a setting is added.
