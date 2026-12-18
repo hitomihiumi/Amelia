@@ -167,20 +167,6 @@ Their data lives in tables of its own, used straight through Prisma: `Transfer`,
 used inside `prisma.$transaction`. See [TRANSFERS.md](./TRANSFERS.md), [QUESTS.md](./QUESTS.md) and
 [MARRIAGE.md](./MARRIAGE.md).
 
-#### RPG
-
-`Guild.rpgSettings` (`normalizeRpgSettings`, read with `readRpgSettings`) and the tables `RpgCharacter`
-(`level`, `xp`, one per member per server), `RpgItem` (a piece of gear: `key` from the catalog in code, `upgrade`
-0–10, `equippedSlot` unique per member and slot) and `RpgMaterial` (stacks of `shards` and `cores`). `CHECK`
-constraints keep materials, levels and upgrades in range. See [RPG.md](./RPG.md).
-
-#### Raid boss
-
-`Guild.bossSettings` (`normalizeBossSettings`, read with `readBossSettings`), `Guild.bossLastSlot` (the schedule slot
-sent last) and the tables `BossDef` (bosses a server made), `BossFight` (a partial unique index allows one `active`
-fight per server), `BossDamage`, `BossReward` (what was paid) and `BossRoleGrant` (roles to take back). The active-
-member counter lives in Redis (`boss:active:<guild>:<day>`, HyperLogLog, 8-day TTL). See [BOSS.md](./BOSS.md).
-
 ### Redis Namespaces
 
 #### user_temp (24h TTL, refreshed on write)

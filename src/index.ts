@@ -146,7 +146,6 @@ client.holder = {
     "antiScraper",
     "questTracker",
     "marriageScheduler",
-    "bossRuntime",
     "statusHeartbeat",
     "guildStats",
     "serverBanner",
