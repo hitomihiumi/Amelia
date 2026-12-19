@@ -1,5 +1,5 @@
 /** @jsx createElement */
-import { ImageLayer, MorphLayer, createElement } from "@nmmty/lazycanvas";
+import { Image as ImageLayer, Morph as MorphLayer, createElement } from "@nmmty/lazycanvas";
 import { prisma } from "../../database";
 
 /**

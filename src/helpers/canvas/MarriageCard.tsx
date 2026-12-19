@@ -4,10 +4,10 @@ import {
   FontWeight,
   Gradient,
   Group,
-  ImageLayer,
-  MorphLayer,
-  Path2DLayer,
-  TextLayer,
+  Image as ImageLayer,
+  Morph as MorphLayer,
+  Path2D as Path2DLayer,
+  Text as TextLayer,
   createElement,
 } from "@nmmty/lazycanvas";
 import type { ProfileCardDisplayOptions } from "../../types/helpers";
@@ -54,7 +54,7 @@ export class MarriageCard {
       .setStops(
         { offset: Number((fill / (BAR_WIDTH - 6)).toFixed(3)), color: "#ffffff" },
         {
-          offset: Number((fill / (BAR_WIDTH - 6)).toFixed(3)) + 0.001,
+          offset: Math.min(1, Number((fill / (BAR_WIDTH - 6)).toFixed(3)) + 0.001),
           color: solid.second_component,
         },
       );

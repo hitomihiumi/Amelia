@@ -2,8 +2,8 @@
 import {
   FontsList,
   Group,
-  MorphLayer,
-  TextLayer,
+  Morph as MorphLayer,
+  Text as TextLayer,
   createElement,
 } from "@nmmty/lazycanvas";
 import { IModalField } from "../../types/helpers";

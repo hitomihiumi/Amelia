@@ -4,9 +4,9 @@ import {
   FontWeight,
   Gradient,
   Group,
-  ImageLayer,
-  MorphLayer,
-  TextLayer,
+  Image as ImageLayer,
+  Morph as MorphLayer,
+  Text as TextLayer,
   createElement,
 } from "@nmmty/lazycanvas";
 import {
