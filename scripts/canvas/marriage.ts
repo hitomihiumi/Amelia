@@ -6,7 +6,7 @@ const avatar = process.argv[3] ?? "https://i.pinimg.com/736x/2d/d4/46/2dd446aad6
 
 new MarriageCard({
   left: { avatar, name: "Dispersion", username: "hitomihiumi" },
-  right: { avatar, name: "Mayari", username: "dime0w" },
+  right: { avatar, name: "Amelia", username: "amelia" },
   labels: {
     title: "Married",
     since: "Since",
