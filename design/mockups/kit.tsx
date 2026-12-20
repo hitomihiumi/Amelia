@@ -17,9 +17,9 @@ for (const [family, weights] of Object.entries(Fonts)) {
   }
 }
 const FONT_DIR = path.resolve(__dirname, "../fonts");
-canvasAdapter.fonts.registerFromPath(path.join(FONT_DIR, "RussoOne-Regular.ttf"), "RussoOne");
-canvasAdapter.fonts.registerFromPath(path.join(FONT_DIR, "Play-Bold.ttf"), "PlayBold");
-canvasAdapter.fonts.registerFromPath(path.join(FONT_DIR, "Play-Regular.ttf"), "Play");
+canvasAdapter.fonts.registerFromPath(path.join(FONT_DIR, "PT_Serif-Web-Regular.ttf"), "Serif");
+canvasAdapter.fonts.registerFromPath(path.join(FONT_DIR, "PT_Serif-Web-Italic.ttf"), "SerifItalic");
+canvasAdapter.fonts.registerFromPath(path.join(FONT_DIR, "PT_Serif-Web-Bold.ttf"), "SerifBold");
 
 export const avatarBuffer = fs.readFileSync(path.resolve(__dirname, "../avatar.jpg"));
 
@@ -100,6 +100,7 @@ export interface TextOptions {
   opacity?: number;
   shadow?: { color: string; blur: number; offsetX?: number; offsetY?: number };
   effects?: any[];
+  letterSpacing?: number;
   /** Wraps the text inside a box of this size. */
   wrap?: { width: number; height: number; spacing?: number };
 }
@@ -116,6 +117,7 @@ export function text(x: number, y: number, value: string, family: string, size: 
       opacity={options.opacity}
       shadow={options.shadow}
       effects={options.effects}
+      letterSpacing={options.letterSpacing}
       multiline={options.wrap ? { enabled: true, spacing: options.wrap.spacing ?? 6 } : undefined}
       size={options.wrap ? { width: options.wrap.width, height: options.wrap.height } : undefined}
     />
@@ -166,3 +168,13 @@ export function glyph(name: keyof typeof GLYPHS, x: number, y: number, size: num
 /** A mask for the end of a card: keeps what was drawn inside the rounded corners. */
 export const mask = (w: number, h: number, radius: number) =>
   box(0, 0, w, h, radius, { color: "#ffffff", globalComposite: "destination-in" });
+
+/** A one pixel rule. */
+export const rule = (x: number, y: number, w: number, color: string, thickness = 1) => box(x, y, w, thickness, 0, { color });
+
+/** A small upper-case label, the only place the styles use letter spacing. */
+export const caption = (x: number, y: number, value: string, family: string, size: number, color: string, align: "left" | "center" | "right" = "left") =>
+  text(x, y, value.toUpperCase(), family, size, { color, align, letterSpacing: size * 0.12 });
+
+/** The part of a picture shown in a box of its own, for the styles that use the photo as a block. */
+export { cover as cropped };

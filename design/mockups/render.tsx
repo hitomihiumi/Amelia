@@ -3,7 +3,7 @@ import path from "node:path";
 import { createScene, renderScene } from "../../src/helpers/canvas/scene";
 
 const OUT = process.env.OUT ?? "/tmp/claude-0/s/078793543617/scratchpad/redesign/out";
-const styles: Record<string, string> = { a: "./a-glass", b: "./b-neon", c: "./c-pop" };
+const styles: Record<string, string> = { d: "./d-paper", e: "./e-ink", f: "./f-editorial" };
 
 async function main() {
   const only = process.argv.slice(2);
