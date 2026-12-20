@@ -31,6 +31,10 @@ export interface Theme {
   /** A picture is behind the card, so text sits on plates and the page is dimmed. */
   picture: Buffer | null;
   dim: number;
+  /** `acrylic`: panels are frosted glass over the picture (or a soft ambient of the avatar); `flat`: no material. */
+  material: "acrylic" | "flat";
+  /** The page is dark, which decides how the ambient behind acrylic is treated. */
+  dark: boolean;
 }
 
 type RGB = [number, number, number];
@@ -79,7 +83,7 @@ export const rgba = (color: string, alpha: number) => {
   return `rgba(${r},${g},${b},${alpha})`;
 };
 
-export function makeTheme(options: CardOptions, picture: Buffer | null = null): Theme {
+export function makeTheme(options: CardOptions, picture: Buffer | null = null, material: "acrylic" | "flat" = "acrylic"): Theme {
   const bgRgb = parseHex(options.solid.bg_color);
   // Under a picture the page is darkened, so text is judged against the darkened page.
   const dim = Math.min(100, Math.max(0, options.dim ?? 30));
@@ -102,5 +106,7 @@ export function makeTheme(options: CardOptions, picture: Buffer | null = null): 
     onSurface: toHex(readable(inkRgb, surfaceRgb, 4.5)),
     picture,
     dim,
+    material,
+    dark: luminance(page) < 0.3,
   };
 }

@@ -21,11 +21,11 @@ const themes: Record<string, { options: CardOptions; picture?: boolean }> = {
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   for (const [name, { options, picture }] of Object.entries(themes)) {
-    const set = cards(makeTheme(options, picture ? avatarBuffer : null));
+    const set = cards(makeTheme(options, picture ? avatarBuffer : null, process.env.MATERIAL === "flat" ? "flat" : "acrylic"));
     for (const [card, m] of Object.entries(set)) {
       const scene = createScene(m.width, m.height);
       scene.load(await m.build());
-      fs.writeFileSync(path.join(OUT, `t-${name}-${card}.png`), await renderScene(scene));
+      fs.writeFileSync(path.join(OUT, `${process.env.MATERIAL === "flat" ? "f" : "t"}-${name}-${card}.png`), await renderScene(scene));
     }
     console.log(name, "ok");
   }

@@ -1,5 +1,7 @@
 /** @jsx createElement */
 import { Group, Image as ImageLayer, createElement } from "@nmmty/lazycanvas";
+import { Filters } from "@nmmty/lazycanvas";
+import { acrylic } from "@nmmty/lazycanvas/effects";
 import { type Mockup, avatarBuffer, box, caption, clip, cover, duration, fmt, glyph, mask, rule, sample as s, text } from "./kit";
 import { type Theme, rgba } from "./theme";
 
@@ -25,17 +27,47 @@ export const sampleIcons = [
   { glyph: "trophy", pos: [2, 3] },
 ] as const;
 
+/**
+ * The page. A picture the member chose is dimmed as before. Without one, acrylic panels still need something
+ * to blur, so the avatar is spread thin and heavily blurred under a veil of the page colour: it tints the
+ * card with the avatar's colours without drawing attention to itself.
+ */
 const photo = async (t: Theme, w: number, h: number) => {
-  if (!t.picture) return [box(0, 0, w, h, 0, { color: t.bg })];
+  if (t.picture) {
+    return [
+      <ImageLayer layout={{ position: "absolute", left: 0, top: 0, width: w, height: h }} size={{ width: w, height: h }} src={await cover(t.picture, w, h, 0.2)} />,
+      box(0, 0, w, h, 0, { color: "#000000", opacity: t.dim / 100 }),
+    ];
+  }
+  if (t.material === "flat") return [box(0, 0, w, h, 0, { color: t.bg })];
+  const big = Math.max(w, h) * 1.3;
   return [
-    <ImageLayer layout={{ position: "absolute", left: 0, top: 0, width: w, height: h }} size={{ width: w, height: h }} src={await cover(t.picture, w, h, 0.2)} />,
-    box(0, 0, w, h, 0, { color: "#000000", opacity: t.dim / 100 }),
+    box(0, 0, w, h, 0, { color: t.bg }),
+    <ImageLayer
+      layout={{ position: "absolute", left: (w - big) / 2, top: (h - big) / 2, width: big, height: big }}
+      size={{ width: big, height: big }}
+      src={avatarBuffer}
+      filter={t.dark ? `${Filters.blur(42)} saturate(220%) brightness(55%)` : `${Filters.blur(42)} saturate(170%)`}
+    />,
+    box(0, 0, w, h, 0, { color: rgba(t.bg, t.dark ? 0.5 : 0.62) }),
   ];
 };
 
-/** Under a picture, text sits on a calm plate of the page colour; without one there is no plate. */
-const plate = (t: Theme, x: number, y: number, w: number, h: number, r = 22) =>
-  t.picture ? [box(x, y, w, h, r, { color: rgba(t.bg, 0.8) })] : [];
+const edge = (t: Theme) => ({ width: 1, color: rgba(t.ink, 0.13), align: "inside" as const });
+
+/** A panel text sits on: acrylic, or (flat) a plain plate under a picture and nothing otherwise. */
+const plate = (t: Theme, x: number, y: number, w: number, h: number, r = 24) => {
+  if (t.material === "acrylic") {
+    return [box(x, y, w, h, r, { effects: acrylic({ blur: 28, color: rgba(t.bg, 0.5), saturate: 130, noise: 0.035 }), stroke: edge(t) })];
+  }
+  return t.picture ? [box(x, y, w, h, r, { color: rgba(t.bg, 0.8) })] : [];
+};
+
+/** A small tile (an icon, a wallet): the third colour, as a lighter acrylic or a flat fill. */
+const tile = (t: Theme, x: number, y: number, w: number, h: number, r: number) =>
+  t.material === "acrylic"
+    ? box(x, y, w, h, r, { effects: acrylic({ blur: 18, color: rgba(t.surface, 0.62), saturate: 120, noise: 0.03 }), stroke: edge(t) })
+    : box(x, y, w, h, r, { color: t.surface });
 
 const picture = (x: number, y: number, size: number, r: number) => (
   <ImageLayer
@@ -74,7 +106,7 @@ export function cards(t: Theme): Record<"profile" | "rank" | "balance" | "levelu
         const y = GY + r * (CELL + GAP);
         const icon = sampleIcons.find((i2) => i2.pos[0] === col && i2.pos[1] === r);
         return icon
-          ? [box(x, y, CELL, CELL, 14, { color: t.surface }), glyph(icon.glyph, x + 11, y + 11, 22, t.onSurface)]
+          ? [tile(t, x, y, CELL, CELL, 14), glyph(icon.glyph, x + 11, y + 11, 22, t.onSurface)]
           : [box(x + CELL / 2 - 2.5, y + CELL / 2 - 2.5, 5, 5, 2.5, { color: t.line })];
       }).flat();
       return (
@@ -135,18 +167,18 @@ export function cards(t: Theme): Record<"profile" | "rank" | "balance" | "levelu
     width: 430,
     height: 270,
     async build() {
-      const tile = (x: number, name: string, value: string) => [
-        box(x, 84, 170, 88, 18, { color: t.surface }),
+      const money = (x: number, name: string, value: string) => [
+        tile(t, x, 84, 170, 88, 18),
         caption(x + 20, 108, name, LABEL, 11, t.onSurface === t.ink ? t.muted : t.onSurface),
         text(x + 20, 144, value, STRONG, 30, { color: t.onSurface }),
       ];
       return (
         <Group layout={{ width: 430, height: 270 }}>
-          {box(0, 0, 430, 270, 0, { color: t.bg })}
+          {...await photo(t, 430, 270)}
           {text(32, 42, "Amelia", NAME, 18, { color: t.ink })}
           {box(104, 36, 7, 7, 3.5, { color: t.accent })}
-          {...tile(32, "Wallet", fmt(s.wallet))}
-          {...tile(228, "Bank", fmt(s.bank))}
+          {...money(32, "Wallet", fmt(s.wallet))}
+          {...money(228, "Bank", fmt(s.bank))}
           {text(32, 208, s.cardNumber, MONO, 19, { color: t.ink, letterSpacing: 1.5 })}
           {text(32, 238, s.globalName.toUpperCase(), LABEL, 12, { color: t.muted, letterSpacing: 1.6 })}
           {mask(430, 270, 28)}
