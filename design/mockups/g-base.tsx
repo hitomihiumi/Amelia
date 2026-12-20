@@ -88,49 +88,65 @@ const row = (t: Theme, x: number, y: number, w: number, name: string, value: str
   rule(x, y + 28, w, t.line),
 ];
 
+/** The spacing every card is built on, in pixels: the margin around panels, the padding inside them, the gap between them. */
+const MARGIN = 20;
+const PAD = 28;
+const GAP = 16;
+
 export function cards(t: Theme): Record<"profile" | "rank" | "balance" | "levelup" | "marriage", Mockup> {
   const pct = s.xp / s.totalXp;
 
   const profile: Mockup = {
     width: 736,
-    height: 560,
+    height: 572,
     async build() {
+      const W = 736;
+      const H = 572;
+      const panelH = H - MARGIN * 2;
+      const leftW = 248;
+      const rightX = MARGIN + leftW + GAP;
+      const rightW = W - MARGIN - rightX;
+      const lx = MARGIN + PAD; // left content edge
+      const lw = leftW - PAD * 2;
+      const rx = rightX + PAD; // right content edge
+      const rw = rightW - PAD * 2;
       const CELL = 44;
-      const GAP = 10;
-      const GX = 556;
-      const GY = 316;
+      const SLOT_GAP = 10;
+      const gridW = CELL * 3 + SLOT_GAP * 2;
+      const gx = rx + rw - gridW;
+      const gy = MARGIN + 276;
       const slots = Array.from({ length: 12 }, (_, i) => {
         const col = i % 3;
         const r = Math.floor(i / 3);
-        const x = GX + col * (CELL + GAP);
-        const y = GY + r * (CELL + GAP);
+        const x = gx + col * (CELL + SLOT_GAP);
+        const y = gy + r * (CELL + SLOT_GAP);
         const icon = sampleIcons.find((i2) => i2.pos[0] === col && i2.pos[1] === r);
         return icon
           ? [tile(t, x, y, CELL, CELL, 14), glyph(icon.glyph, x + 11, y + 11, 22, t.onSurface)]
           : [box(x + CELL / 2 - 2.5, y + CELL / 2 - 2.5, 5, 5, 2.5, { color: t.line })];
       }).flat();
       return (
-        <Group layout={{ width: 736, height: 560 }}>
-          {...await photo(t, 736, 560)}
-          {...plate(t, 24, 24, 256, 512)}
-          {...plate(t, 296, 24, 416, 512)}
-          {picture(40, 40, 160, 34)}
-          {text(40, 238, s.globalName, NAME, 30, { color: t.ink })}
-          {text(40, 270, `@${s.username}`, BODY, 16, { color: t.muted })}
-          {caption(40, 326, "Level", LABEL, 12, t.muted)}
-          {text(40, 384, String(s.level), NUM, 72, { color: t.accent })}
-          {...progress(t, 40, 438, 216, pct)}
-          {text(40, 464, `${fmt(s.xp)} / ${fmt(s.totalXp)} XP`, BODY, 14, { color: t.muted })}
-          {text(256, 464, `${Math.round(pct * 100)}%`, BODY, 14, { align: "right", color: t.muted })}
-          {caption(320, 52, "Statistics", LABEL, 12, t.muted)}
-          {...row(t, 320, 94, 368, "Rank", `#${s.rank}`)}
-          {...row(t, 320, 148, 368, "Messages", fmt(s.messages))}
-          {...row(t, 320, 202, 368, "Voice time", duration(s.voiceMs))}
-          {caption(320, 284, "About", LABEL, 12, t.muted)}
-          {text(320, 308, clip(s.bio, 100), BODY, 19, { baseline: "top", color: t.ink, wrap: { width: 200, height: 200, spacing: 1.45 } })}
-          {caption(GX, 284, "Icons", LABEL, 12, t.muted)}
+        <Group layout={{ width: W, height: H }}>
+          {...await photo(t, W, H)}
+          {...plate(t, MARGIN, MARGIN, leftW, panelH)}
+          {...plate(t, rightX, MARGIN, rightW, panelH)}
+          {picture(lx, MARGIN + PAD, lw, 38)}
+          {text(lx, MARGIN + PAD + lw + 38, s.globalName, NAME, 30, { color: t.ink })}
+          {text(lx, MARGIN + PAD + lw + 70, `@${s.username}`, BODY, 16, { color: t.muted })}
+          {caption(lx, 396, "Level", LABEL, 12, t.muted)}
+          {text(lx, 444, String(s.level), NUM, 72, { color: t.accent })}
+          {...progress(t, lx, 488, lw, pct)}
+          {text(lx, 514, `${fmt(s.xp)} / ${fmt(s.totalXp)} XP`, BODY, 14, { color: t.muted })}
+          {text(lx + lw, 514, `${Math.round(pct * 100)}%`, BODY, 14, { align: "right", color: t.muted })}
+          {caption(rx, MARGIN + PAD + 4, "Statistics", LABEL, 12, t.muted)}
+          {...row(t, rx, MARGIN + PAD + 48, rw, "Rank", `#${s.rank}`)}
+          {...row(t, rx, MARGIN + PAD + 102, rw, "Messages", fmt(s.messages))}
+          {...row(t, rx, MARGIN + PAD + 156, rw, "Voice time", duration(s.voiceMs))}
+          {caption(rx, MARGIN + 242, "About", LABEL, 12, t.muted)}
+          {text(rx, MARGIN + 270, clip(s.bio, 100), BODY, 19, { baseline: "top", color: t.ink, wrap: { width: rw - gridW - PAD, height: 220, spacing: 1.45 } })}
+          {caption(gx, MARGIN + 242, "Icons", LABEL, 12, t.muted)}
           {...slots}
-          {mask(736, 560, 28)}
+          {mask(W, H, 28)}
         </Group>
       );
     },
@@ -138,50 +154,69 @@ export function cards(t: Theme): Record<"profile" | "rank" | "balance" | "levelu
 
   const rank: Mockup = {
     width: 736,
-    height: 208,
+    height: 232,
     async build() {
+      const AV = 144;
+      const x0 = MARGIN + PAD; // 48
+      const tx = x0 + AV + PAD; // text column
+      const right = 736 - MARGIN - PAD;
+      const top = MARGIN + PAD - 8; // the panel is 8px tighter on top and bottom than the sides
       const col = (x: number, name: string, value: string, color = t.ink) => [
-        caption(x, 124, name, LABEL, 11, t.muted),
-        text(x, 150, value, STRONG, 21, { color }),
+        caption(x, top + 84, name, LABEL, 11, t.muted),
+        text(x, top + 108, value, STRONG, 21, { color }),
       ];
       return (
-        <Group layout={{ width: 736, height: 208 }}>
-          {...await photo(t, 736, 208)}
-          {...plate(t, 16, 16, 704, 176)}
-          {picture(32, 32, 144, 28)}
-          {text(208, 58, s.globalName, NAME, 30, { color: t.ink })}
-          {text(208, 90, `@${s.username}`, BODY, 16, { color: t.muted })}
-          {text(704, 58, `${fmt(s.xp)} / ${fmt(s.totalXp)} XP`, BODY, 15, { align: "right", color: t.muted })}
-          {...col(208, "Level", String(s.level), t.accent)}
-          {...col(312, "Rank", `#${s.rank}`)}
-          {...col(416, "Messages", fmt(s.messages))}
-          {...col(552, "Voice", duration(s.voiceMs))}
-          {...progress(t, 208, 176, 496, pct)}
-          {mask(736, 208, 28)}
+        <Group layout={{ width: 736, height: 232 }}>
+          {...await photo(t, 736, 232)}
+          {...plate(t, 16, 16, 704, 200)}
+          {picture(x0, top, AV, 28)}
+          {text(tx, top + 16, s.globalName, NAME, 30, { color: t.ink })}
+          {text(tx, top + 48, `@${s.username}`, BODY, 16, { color: t.muted })}
+          {text(right, top + 16, `${fmt(s.xp)} / ${fmt(s.totalXp)} XP`, BODY, 15, { align: "right", color: t.muted })}
+          {...col(tx, "Level", String(s.level), t.accent)}
+          {...col(tx + 104, "Rank", `#${s.rank}`)}
+          {...col(tx + 208, "Messages", fmt(s.messages))}
+          {...col(tx + 344, "Voice", duration(s.voiceMs))}
+          {...progress(t, tx, top + AV - 4, right - tx, pct)}
+          {mask(736, 232, 28)}
         </Group>
       );
     },
   };
 
   const balance: Mockup = {
-    width: 430,
-    height: 270,
+    width: 520,
+    height: 284,
     async build() {
-      const money = (x: number, name: string, value: string) => [
-        tile(t, x, 84, 170, 88, 18),
-        caption(x + 20, 108, name, LABEL, 11, t.onSurface === t.ink ? t.muted : t.onSurface),
-        text(x + 20, 144, value, STRONG, 30, { color: t.onSurface }),
+      const W = 520;
+      const x0 = MARGIN + PAD - 4; // 44: the panel is a little tighter than the profile's
+      const x1 = W - x0;
+      const total = s.wallet + s.bank;
+      const wallet = s.wallet / total;
+      const barW = x1 - x0;
+      const walletW = Math.max(6, Math.round(barW * wallet) - 2);
+      const legend = (x: number, dot: string, name: string, amount: string) => [
+        box(x, 236, 8, 8, 4, { color: dot }),
+        text(x + 18, 240, name, BODY, 15, { color: t.muted }),
+        text(x + 86, 240, amount, STRONG, 16, { color: t.ink }),
       ];
       return (
-        <Group layout={{ width: 430, height: 270 }}>
-          {...await photo(t, 430, 270)}
-          {text(32, 42, "Amelia", NAME, 18, { color: t.ink })}
-          {box(104, 36, 7, 7, 3.5, { color: t.accent })}
-          {...money(32, "Wallet", fmt(s.wallet))}
-          {...money(228, "Bank", fmt(s.bank))}
-          {text(32, 208, s.cardNumber, MONO, 19, { color: t.ink, letterSpacing: 1.5 })}
-          {text(32, 238, s.globalName.toUpperCase(), LABEL, 12, { color: t.muted, letterSpacing: 1.6 })}
-          {mask(430, 270, 28)}
+        <Group layout={{ width: W, height: 284 }}>
+          {...await photo(t, W, 284)}
+          {...plate(t, 16, 16, W - 32, 252)}
+          {picture(x0, 44, 44, 12)}
+          {text(x0 + 58, 54, s.globalName, NAME, 17, { color: t.ink })}
+          {text(x0 + 58, 76, "Balance", BODY, 14, { color: t.muted })}
+          {text(x1, 54, s.cardNumber, "GeistMono400", 13, { align: "right", color: t.muted, letterSpacing: 1 })}
+          {caption(x0, 124, "Total", LABEL, 12, t.muted)}
+          {box(x0, 143, 40, 40, 20, { stroke: { width: 3.5, color: t.accent, align: "inside" } })}
+          {box(x0 + 12, 155, 16, 16, 8, { color: t.accent })}
+          {text(x0 + 54, 164, fmt(total), NUM, 64, { color: t.ink })}
+          {box(x0, 206, walletW, 8, 4, { color: t.accent })}
+          {box(x0 + walletW + 3, 206, barW - walletW - 3, 8, 4, { color: t.muted })}
+          {...legend(x0, t.accent, "Wallet", fmt(s.wallet))}
+          {...legend(x0 + barW / 2 + 8, t.muted, "Bank", fmt(s.bank))}
+          {mask(W, 284, 28)}
         </Group>
       );
     },
@@ -189,18 +224,19 @@ export function cards(t: Theme): Record<"profile" | "rank" | "balance" | "levelu
 
   const levelup: Mockup = {
     width: 400,
-    height: 112,
+    height: 120,
     async build() {
+      const x0 = 36;
       return (
-        <Group layout={{ width: 400, height: 112 }}>
-          {...await photo(t, 400, 112)}
-          {...plate(t, 8, 8, 384, 96, 20)}
-          {picture(28, 24, 64, 16)}
-          {caption(116, 38, "Level up", LABEL, 12, t.muted)}
-          {text(116, 76, String(s.level - 1), NUM, 30, { color: t.muted })}
-          {rule(158, 76, 28, t.muted, 1.5)}
-          {text(206, 74, String(s.level), STRONG, 52, { color: t.accent })}
-          {mask(400, 112, 28)}
+        <Group layout={{ width: 400, height: 120 }}>
+          {...await photo(t, 400, 120)}
+          {...plate(t, 12, 12, 376, 96, 22)}
+          {picture(x0, 32, 56, 16)}
+          {caption(x0 + 56 + 24, 44, "Level up", LABEL, 12, t.muted)}
+          {text(x0 + 56 + 24, 82, String(s.level - 1), NUM, 30, { color: t.muted })}
+          {rule(x0 + 56 + 24 + 42, 82, 28, t.muted, 1.5)}
+          {text(x0 + 56 + 24 + 90, 80, String(s.level), STRONG, 52, { color: t.accent })}
+          {mask(400, 120, 28)}
         </Group>
       );
     },
@@ -208,28 +244,31 @@ export function cards(t: Theme): Record<"profile" | "rank" | "balance" | "levelu
 
   const marriage: Mockup = {
     width: 736,
-    height: 248,
+    height: 292,
     async build() {
       const mpct = s.milestone.have / s.milestone.need;
-      const person = (x: number, align: "left" | "right", name: string, user: string) => [
-        picture(align === "left" ? x : x - 80, 28, 80, 20),
-        text(align === "left" ? x + 100 : x - 100, 54, name, NAME, 24, { align, color: t.ink }),
-        text(align === "left" ? x + 100 : x - 100, 84, `@${user}`, BODY, 15, { align, color: t.muted }),
+      const x0 = MARGIN + PAD;
+      const x1 = 736 - MARGIN - PAD;
+      const AV = 84;
+      const person = (align: "left" | "right", name: string, user: string) => [
+        picture(align === "left" ? x0 : x1 - AV, 48, AV, 22),
+        text(align === "left" ? x0 + AV + 20 : x1 - AV - 20, 72, name, NAME, 24, { align, color: t.ink }),
+        text(align === "left" ? x0 + AV + 20 : x1 - AV - 20, 102, `@${user}`, BODY, 15, { align, color: t.muted }),
       ];
       return (
-        <Group layout={{ width: 736, height: 248 }}>
-          {...await photo(t, 736, 248)}
-          {...plate(t, 16, 16, 704, 216)}
-          {...person(44, "left", s.globalName, s.username)}
-          {...person(692, "right", s.partner.globalName, s.partner.username)}
-          {rule(44, 128, 648, t.line)}
-          {caption(44, 158, "Married", LABEL, 12, t.muted)}
-          {text(368, 158, s.together, NUM, 34, { align: "center", color: t.accent })}
-          {text(692, 158, `since ${s.since}`, BODY, 15, { align: "right", color: t.muted })}
-          {...progress(t, 44, 196, 648, mpct)}
-          {text(44, 218, s.milestone.label, BODY, 13, { color: t.muted })}
-          {text(692, 218, `${s.milestone.have} / ${s.milestone.need}`, BODY, 13, { align: "right", color: t.muted })}
-          {mask(736, 248, 28)}
+        <Group layout={{ width: 736, height: 292 }}>
+          {...await photo(t, 736, 292)}
+          {...plate(t, 16, 16, 704, 260)}
+          {...person("left", s.globalName, s.username)}
+          {...person("right", s.partner.globalName, s.partner.username)}
+          {rule(x0, 156, x1 - x0, t.line)}
+          {caption(x0, 188, "Married", LABEL, 12, t.muted)}
+          {text(368, 188, s.together, NUM, 34, { align: "center", color: t.accent })}
+          {text(x1, 188, `since ${s.since}`, BODY, 15, { align: "right", color: t.muted })}
+          {...progress(t, x0, 226, x1 - x0, mpct)}
+          {text(x0, 250, s.milestone.label, BODY, 13, { color: t.muted })}
+          {text(x1, 250, `${s.milestone.have} / ${s.milestone.need}`, BODY, 13, { align: "right", color: t.muted })}
+          {mask(736, 292, 28)}
         </Group>
       );
     },
