@@ -2,10 +2,10 @@
 import {
   Filters,
   FontWeight,
-  ImageLayer,
-  MorphLayer,
-  Path2DLayer,
-  TextLayer,
+  Image as ImageLayer,
+  Morph as MorphLayer,
+  Path2D as Path2DLayer,
+  Text as TextLayer,
   Group,
   createElement,
 } from "@nmmty/lazycanvas";

@@ -153,6 +153,20 @@ Shape of a `presets.jtc` entry (JSON-safe, permission bitfields are decimal stri
 Stored values are validated on every read (`sanitizePresets` in `src/helpers/jtcPresets.ts`); malformed
 entries are dropped. Saving under an existing name overwrites that preset in place.
 
+#### Transfers, quests and marriage
+
+Their settings are one JSON column each on `Guild` (`transferSettings`, `questSettings`,
+`marriageSettings`), read with `normalizeTransferSettings` / `normalizeQuestSettings` /
+`normalizeMarriageSettings`: a stored value is repaired on every read, so an old or hand-edited row never
+breaks a command. They are not paths of `Guild.get`: read them through the helpers
+(`readTransferSettings`, `readQuestInfo`, `readMarriageSettings`).
+
+Their data lives in tables of its own, used straight through Prisma: `Transfer`, `Quest`, `QuestDay`,
+`Marriage` and `MarriageMember`. Every statement that moves money goes through `src/helpers/wallet.ts`
+(`debitWallet`, `creditWallet`): conditional `UPDATE`s that cannot overdraw a wallet or overflow it, to be
+used inside `prisma.$transaction`. See [TRANSFERS.md](./TRANSFERS.md), [QUESTS.md](./QUESTS.md) and
+[MARRIAGE.md](./MARRIAGE.md).
+
 ### Redis Namespaces
 
 #### user_temp (24h TTL, refreshed on write)

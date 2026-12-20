@@ -2,6 +2,7 @@ import { SlashCommand } from "../../types/helpers";
 import { Client, CommandInteraction, EmbedBuilder } from "discord.js";
 import { defaultPermissions, Guild, User } from "../../helpers";
 import { t } from "../../i18n/helpers";
+import { trackQuest } from "../../helpers/quests";
 
 const WEEKLY_COOLDOWN = 7 * 24 * 60 * 60 * 1000; // 7 days in milliseconds
 
@@ -63,6 +64,7 @@ module.exports = {
     const currentBalance = await user.get("economy.balance.wallet");
     await user.set("economy.balance.wallet", currentBalance + weeklySettings.amount);
     await user.set("economy.timeout.weekly", now);
+    trackQuest(interaction.guild.id, interaction.user.id, "claim");
 
     const embed = new EmbedBuilder()
       .setColor(client.holder.colors.success)
