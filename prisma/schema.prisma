@@ -263,6 +263,10 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // When the member left the server (left, kicked or banned). Everything they earned stays; boards and
+  // rankings skip the row while this is set, and it is cleared when they come back.
+  leftAt DateTime?
+
   // Custom card settings
   balanceNumber String
   balanceMode   Boolean @default(false)
@@ -327,8 +331,8 @@ model User {
 
   @@unique([userId, guildId])
   @@index([userId, guildId])
-  @@index([guildId, totalXp])
-  @@index([guildId, voiceTime])
+  @@index([guildId, leftAt, totalXp])
+  @@index([guildId, leftAt, voiceTime])
 }
 
 // History model for tracking actions

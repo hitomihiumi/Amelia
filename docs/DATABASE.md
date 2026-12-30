@@ -107,6 +107,8 @@ await user.set("custom.rank.mode", true);
 ```
 
 #### User Model
+The row also has `leftAt` (`DateTime?`): set while the member is not on the server, so the boards skip them; see [MEMBERS.md](./MEMBERS.md).
+
 ```typescript
 // Custom card settings
 "custom.balance.number" // string, unique
