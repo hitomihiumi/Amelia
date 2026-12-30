@@ -11,6 +11,7 @@ import {
 import { t } from "../../i18n/helpers";
 import { announceLevelUp } from "../../helpers/levelAnnouncement";
 import { handleAiMessage } from "../../helpers/ai";
+import { MIN_MESSAGE_LENGTH, trackQuest } from "../../helpers/quests";
 
 module.exports = async (client: Client, message: Message) => {
   if (message.author.bot) return;
@@ -31,6 +32,11 @@ module.exports = async (client: Client, message: Message) => {
 
   const prefixRegex = new RegExp(`^(<@!?${client.user.id}>|${escapeRegex(prefix)})\\s*`);
   if (!prefixRegex.test(message.content)) {
+    // A line of chat counts toward the daily quests (short ones and spam are filtered there).
+    if (message.content.trim().length >= MIN_MESSAGE_LENGTH) {
+      trackQuest(message.guild.id, message.author.id, "messages");
+    }
+
     // Runs next to the level system, so a slow answer never holds back the XP.
     handleAiMessage(client, message, guild).catch((error) =>
       console.error("[AI] Message handler failed:".red, error),

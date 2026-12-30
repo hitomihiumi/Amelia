@@ -3,10 +3,10 @@ import {
   Filters,
   FontWeight,
   Gradient,
-  ImageLayer,
-  MorphLayer,
-  Path2DLayer,
-  TextLayer,
+  Image as ImageLayer,
+  Morph as MorphLayer,
+  Path2D as Path2DLayer,
+  Text as TextLayer,
   Group,
   createElement,
 } from "@nmmty/lazycanvas";
@@ -41,7 +41,7 @@ export class ProfileCard {
           color: "#ffffff",
         },
         {
-          offset: Number(((isNaN(xpbar) ? 30 : xpbar) / 415).toFixed(3)) + 0.001,
+          offset: Math.min(1, Number(((isNaN(xpbar) ? 30 : xpbar) / 415).toFixed(3)) + 0.001),
           color: this.data.displayOptions.solid.second_component,
         },
       );

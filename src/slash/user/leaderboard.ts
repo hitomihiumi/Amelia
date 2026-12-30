@@ -10,21 +10,11 @@ import {
   MessageFlags,
 } from "discord.js";
 import { defaultPermissions, Guild } from "../../helpers";
-import { prisma } from "../../database";
 import { t, tObject } from "../../i18n/helpers";
 import { formatTime } from "../../handlers/functions";
+import { leaderboardPage, type LeaderboardEntry, type LeaderboardSort } from "../../helpers/leaderboard";
 
-interface LeaderboardEntry {
-  userId: string;
-  level: number;
-  xp: number;
-  totalXp: number;
-  voiceTime: number;
-  wallet: number;
-  bank: number;
-}
-
-type SortBy = "level" | "voice" | "coins";
+type SortBy = LeaderboardSort;
 
 function styleFor(sortBy: SortBy, check: SortBy) {
   return sortBy === check ? ButtonStyle.Success : ButtonStyle.Secondary;
@@ -55,7 +45,7 @@ module.exports = {
     let sortBy: SortBy = "level";
     const emoji = (await guild.get("economy.currency.emoji")) || client.holder.emojis.discord.gems;
 
-    const dataObj = await membersData(page, limit, guildId, sortBy);
+    const dataObj = await leaderboardPage(guildId, sortBy, page, limit);
     let memberData = dataObj.results;
     const total = dataObj.total;
 
@@ -141,7 +131,7 @@ module.exports = {
         }
       }
 
-      const newDataObj = await membersData(page, limit, guildId, sortBy);
+      const newDataObj = await leaderboardPage(guildId, sortBy, page, limit);
       memberData = newDataObj.results;
       const newTotal = newDataObj.total;
 
@@ -296,47 +286,4 @@ function buildLeaderboardEmbed(
   );
 
   return embed;
-}
-
-async function membersData(
-  page: number,
-  limit: number,
-  guildId: string,
-  sortBy: SortBy = "level",
-): Promise<{ results: LeaderboardEntry[]; total: number }> {
-  const where = { guildId };
-  const total = await prisma.user.count({ where });
-
-  const select = {
-    userId: true,
-    level: true,
-    xp: true,
-    totalXp: true,
-    voiceTime: true,
-    wallet: true,
-    bank: true,
-  };
-
-  if (sortBy === "coins") {
-    // The coins board sorts by wallet + bank, which is not a single column —
-    // fetch the guild and rank in memory. Guilds hold hundreds, not millions.
-    const rows = await prisma.user.findMany({ where, select });
-    const results = rows
-      .sort((a, b) => b.wallet + b.bank - (a.wallet + a.bank))
-      .slice(page * limit, page * limit + limit);
-    return { results, total };
-  }
-
-  const orderBy =
-    sortBy === "voice" ? { voiceTime: "desc" as const } : { totalXp: "desc" as const };
-
-  const results = await prisma.user.findMany({
-    where,
-    select,
-    orderBy,
-    skip: page * limit,
-    take: limit,
-  });
-
-  return { results, total };
 }

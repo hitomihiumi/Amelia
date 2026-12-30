@@ -1,7 +1,13 @@
 import { AuditLogEvent, Client, GuildBan } from "discord.js";
 import { AuditLogger, describeUser } from "../../helpers/audit";
+import { markLeft } from "../../helpers/members";
 
 module.exports = async (client: Client, ban: GuildBan) => {
+  // A ban by id never shows up as a member leaving, so the mark is set here as well.
+  markLeft(ban.guild.id, ban.user.id).catch((error) =>
+    console.error("[Members] Could not mark a banned member:".red, error),
+  );
+
   const audit = new AuditLogger(client, ban.guild);
   const entry = await audit.fetchExecutor(AuditLogEvent.MemberBanAdd, ban.user.id);
 
