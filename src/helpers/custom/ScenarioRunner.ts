@@ -26,6 +26,7 @@ import {
   MessageActionRowComponentBuilder,
 } from "discord.js";
 import { Guild } from "../Guild";
+import { findGuildChannel } from "../guildChannel";
 import { CustomEmbed } from "./CustomEmbed";
 import { buildLayoutPayload, LayoutPayload } from "./CustomLayout";
 import { substituteVariables, VariableContext } from "./substitute";
@@ -589,10 +590,14 @@ export class ScenarioRunner {
       // Send to specific channel or current channel
       const channelId = action.channelId || interaction.channelId;
       if (!channelId) return { success: false, error: "Channel ID not specified" };
-      const channel = await this.context.client.channels.fetch(channelId);
+      if (!interaction.guild) return { success: false, error: "Not on a server" };
+      const found = await findGuildChannel(interaction.guild, channelId);
+      if (found.status === "foreign") {
+        return { success: false, error: "The channel is not on this server" };
+      }
 
-      if (channel && channel.isTextBased()) {
-        await (channel as TextChannel).send(messagePayload);
+      if (found.status === "own" && found.channel.isTextBased()) {
+        await found.channel.send(messagePayload);
       } else {
         return { success: false, error: "Channel not found or cannot send messages" };
       }
@@ -1145,4 +1150,4 @@ export class ScenarioRunner {
 }
 
 // Setup periodic cleanup
-setInterval(() => ScenarioRunner.cleanupCooldowns(), 60 * 60 * 1000); // Every hour
+setInterval(() => ScenarioRunner.cleanupCooldowns(), 60 * 60 * 1000).unref(); // Every hour

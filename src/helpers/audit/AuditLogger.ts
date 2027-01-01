@@ -11,6 +11,7 @@ import {
 } from "discord.js";
 import { prisma } from "../../database";
 import { Guild } from "../Guild";
+import { findGuildChannel } from "../guildChannel";
 import {
   AUDIT_EVENT_COLOR,
   AuditEventKey,
@@ -228,6 +229,16 @@ export class AuditLogger {
 
     if (stored) {
       const client = new WebhookClient({ id: stored.webhookId, token: stored.token });
+
+      // A webhook posts without asking whose channel it is, so the channel is checked before the
+      // first use. Without a clear answer the entry is skipped and the webhook is kept.
+      const { status } = await findGuildChannel(this.discordGuild, channelId);
+      if (status === "foreign") {
+        await client.delete("Audit log of another server").catch(() => null);
+      }
+      if (status === "foreign" || status === "missing") await this.forgetWebhook(channelId);
+      if (status !== "own") return null;
+
       webhookCache.set(this.cacheKey(channelId), client);
       return client;
     }
