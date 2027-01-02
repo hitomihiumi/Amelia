@@ -38,13 +38,23 @@ module.exports = {
     const view = await getQuestDay(interaction.guild.id, interaction.user.id, info);
     if (view.quests.length === 0) {
       return interaction.editReply({
-        embeds: [client.holder.embed.info(lang, t(client, lang, "quests.embed.none"))],
+        embeds: [
+          client.holder.embed.info(lang, t(client, lang, "quests.embed.none"), interaction.guildId),
+        ],
       });
     }
 
     const emoji = await currencyEmoji(client, guild);
     await interaction.editReply(
-      questPanel(client, lang, view, interaction.user.id, emoji, info.settings),
+      questPanel(
+        client,
+        lang,
+        view,
+        interaction.user.id,
+        emoji,
+        interaction.guildId,
+        info.settings,
+      ),
     );
   },
 } as SlashCommand;

@@ -10,6 +10,7 @@ import {
 } from "discord.js";
 import { defaultPermissions, Guild } from "../../helpers";
 import { t } from "../../i18n/helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 module.exports = {
   name: "slots",
@@ -47,7 +48,7 @@ module.exports = {
     const currencyEmoji = currency.emoji || client.holder.emojis.discord.gems;
 
     const embed = new EmbedBuilder()
-      .setColor(client.holder.colors.default)
+      .setColor(panelColor(client, interaction.guildId))
       .setTitle(t(client, lang, "commands.slots.messages.title"))
       .setDescription(t(client, lang, "commands.slots.messages.description"))
       .addFields(

@@ -36,6 +36,11 @@ const guildSchemaMap: Record<string, SchemaField> = {
     prismaType: "String",
     default: '"ru"',
   },
+  "settings.color": {
+    prismaField: "panelColor",
+    prismaType: "String",
+    optional: true,
+  },
 
   // Join to Create
   "utils.join_to_create.enabled": {

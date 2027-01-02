@@ -29,6 +29,7 @@ import { CommandPermission } from "../../types/helpers";
 import { translatePermission } from "../../handlers/functions";
 import { t } from "../../i18n/helpers";
 import { syncGuildCommandsSoon } from "../../handlers/commandSync";
+import { panelColor } from "../../helpers/panelColor";
 
 const defaultPermissions = [
   PermissionsBitField.Flags.Administrator,
@@ -69,7 +70,7 @@ module.exports = {
     let embed = new EmbedBuilder()
       .setTitle(t(client, lang, "commands.permissions.embeds.base.title"))
       .setDescription(t(client, lang, "commands.permissions.embeds.base.description"))
-      .setColor(client.holder.colors.default);
+      .setColor(panelColor(client, interaction.guildId));
 
     let backButton = new ActionRowBuilder<MessageActionRowComponentBuilder>().setComponents(
       new ButtonBuilder()
@@ -179,7 +180,7 @@ module.exports = {
             embed
               .setTitle(t(client, lang, "commands.permissions.embeds.base.title"))
               .setDescription(t(client, lang, "commands.permissions.embeds.base.description"))
-              .setColor(client.holder.colors.default);
+              .setColor(panelColor(client, interaction.guildId));
 
             commandsSelect = await commandsList(client, guild, lang, page);
 
@@ -203,7 +204,7 @@ module.exports = {
                     command.description,
                 ),
               )
-              .setColor(client.holder.colors.default);
+              .setColor(panelColor(client, interaction.guildId));
 
             await i.update({
               components: [permissionsSelect, rolesSelect, backButton],
@@ -258,7 +259,7 @@ module.exports = {
                   : t(client, lang, "commands.permissions.buttons.allow"),
               ),
             )
-            .setColor(client.holder.colors.default);
+            .setColor(panelColor(client, interaction.guildId));
 
           await i.update({
             embeds: [embed],
@@ -327,7 +328,7 @@ module.exports = {
                   command.description,
               ),
             )
-            .setColor(client.holder.colors.default);
+            .setColor(panelColor(client, interaction.guildId));
 
           await i.update({
             embeds: [embed],
@@ -373,7 +374,7 @@ module.exports = {
                   command.description,
               ),
             )
-            .setColor(client.holder.colors.default);
+            .setColor(panelColor(client, interaction.guildId));
 
           await i.update({
             embeds: [embed],
@@ -442,7 +443,7 @@ module.exports = {
                   : t(client, lang, "commands.permissions.buttons.allow"),
               ),
             )
-            .setColor(client.holder.colors.default);
+            .setColor(panelColor(client, interaction.guildId));
 
           await i.update({
             embeds: [embed],
@@ -501,7 +502,7 @@ module.exports = {
                   : t(client, lang, "commands.permissions.buttons.allow"),
               ),
             )
-            .setColor(client.holder.colors.default);
+            .setColor(panelColor(client, interaction.guildId));
 
           await i.update({
             embeds: [embed],

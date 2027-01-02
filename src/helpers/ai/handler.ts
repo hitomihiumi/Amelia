@@ -16,6 +16,7 @@ import { prepareAttachments, usableAttachments } from "./attachments";
 import type { AttachmentInfo } from "./images";
 import { shouldNotify } from "./limiter";
 import { clip, isAiReply, markAiReply } from "./memory";
+import { loadPanelColor, panelColor } from "../panelColor";
 import { createToolRuntime, mentionNotes, type Plan, planMessage, storePlan } from "./tools";
 
 /** At most this many messages for one answer; the rest is cut. A review of code gets more room. */
@@ -137,7 +138,10 @@ export async function planAttachment(
   if (!plan) return null;
   try {
     const stored = await storePlan(plan, owner);
-    return planMessage(client, lang, plan, stored, owner.userId);
+    const message = planMessage(client, lang, plan, stored, owner.userId);
+    await loadPanelColor(owner.guildId);
+    message.embeds[0].setColor(panelColor(client, owner.guildId, client.holder.colors.info));
+    return message;
   } catch (error) {
     console.error("[AI] Could not keep a plan:".red, error);
     return null;

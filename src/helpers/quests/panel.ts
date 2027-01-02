@@ -10,6 +10,7 @@ import { isQuestType, type QuestSettings } from "../../types/helpers/QuestSchema
 import { money } from "../money";
 import { progressBar } from "./rules";
 import type { QuestDayView } from "./service";
+import { panelColor } from "../panelColor";
 
 /** The id of the claim button (`I_quests:claim|<member>|<day>`), registered in `components/buttons`. */
 export const QUEST_CLAIM_ID = "I_quests:claim";
@@ -21,6 +22,7 @@ export function questPanel(
   view: QuestDayView,
   userId: string,
   emoji: string,
+  guildId: string | null,
   settings: Pick<QuestSettings, "streak_percent" | "streak_max_days">,
 ): { embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[] } {
   const lines = view.quests.map((quest) => {
@@ -65,7 +67,7 @@ export function questPanel(
   const reset = t(client, lang, "quests.embed.reset", `<t:${Math.floor(view.resetsAt / 1000)}:R>`);
 
   const embed = new EmbedBuilder()
-    .setColor(client.holder.colors.info)
+    .setColor(panelColor(client, guildId, client.holder.colors.info))
     .setTitle(t(client, lang, "quests.title"))
     .setDescription(`${lines.join("\n\n")}\n\n-# ${reset}`);
 

@@ -49,7 +49,7 @@ export interface Holder {
   i18n: I18nManager;
   embed: {
     error: (lang: string, desc: string) => any;
-    info: (lang: string, desc: string) => any;
+    info: (lang: string, desc: string, guildId?: string | null) => any;
     success: (lang: string, desc: string) => any;
     fast: (color: ColorResolvable, title: string, desc: string) => any;
   };

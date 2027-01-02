@@ -21,6 +21,7 @@ import {
 } from "discord.js";
 import { defaultPermissions, Guild } from "../../helpers";
 import { t } from "../../i18n/helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 module.exports = {
   name: "levels",
@@ -49,7 +50,7 @@ module.exports = {
 
     const components = buildComponents(client, lang, settings, currentView);
 
-    let embed = buildEmbed(client, lang, settings, currentView);
+    let embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
 
     let msg = await interaction.editReply({ embeds: [embed], components });
 
@@ -64,13 +65,13 @@ module.exports = {
           await mostUsedQueries.setEnabled(guild, settings.enabled);
 
           const components = buildComponents(client, lang, settings, currentView);
-          embed = buildEmbed(client, lang, settings, currentView);
+          embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
 
           await i.update({ embeds: [embed], components });
         } else if (i.customId === "NI_levels:back") {
           currentView = "main";
           const components = buildComponents(client, lang, settings, currentView);
-          embed = buildEmbed(client, lang, settings, currentView);
+          embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
 
           await i.update({ embeds: [embed], components });
         } else if (i.customId === "NI_levels:remove_level_role") {
@@ -118,7 +119,7 @@ module.exports = {
               await mostUsedQueries.setRoles(guild, settings.level_roles);
 
               const components = buildComponents(client, lang, settings, currentView);
-              embed = buildEmbed(client, lang, settings, currentView);
+              embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
 
               await int.editReply({ embeds: [embed], components });
             });
@@ -134,7 +135,7 @@ module.exports = {
           }
 
           const components = buildComponents(client, lang, settings, currentView);
-          embed = buildEmbed(client, lang, settings, currentView);
+          embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
 
           await i.update({ embeds: [embed], components });
         }
@@ -153,7 +154,7 @@ module.exports = {
           await mostUsedQueries.setIgnoreChannels(guild, channels);
 
           const components = buildComponents(client, lang, settings, currentView);
-          embed = buildEmbed(client, lang, settings, currentView);
+          embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
 
           await i.update({ embeds: [embed], components });
         }
@@ -172,7 +173,7 @@ module.exports = {
           await mostUsedQueries.setIgnoreRoles(guild, roles);
 
           const components = buildComponents(client, lang, settings, currentView);
-          embed = buildEmbed(client, lang, settings, currentView);
+          embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
 
           await i.update({ embeds: [embed], components });
         } else if (i.customId === "NI_levels:select_role_for_level") {
@@ -221,7 +222,7 @@ module.exports = {
               await mostUsedQueries.setRoles(guild, settings.level_roles);
 
               const components = buildComponents(client, lang, settings, currentView);
-              embed = buildEmbed(client, lang, settings, currentView);
+              embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
 
               await int.reply({
                 content: t(
@@ -252,11 +253,12 @@ module.exports = {
 
 function buildEmbed(
   client: Client,
+  guildId: string | null,
   lang: string,
   settings: Levels,
   view: "main" | "ignore" | "level_roles",
 ): EmbedBuilder {
-  let embed = new EmbedBuilder().setColor(client.holder.colors.default);
+  let embed = new EmbedBuilder().setColor(panelColor(client, guildId));
 
   if (view === "main") {
     embed

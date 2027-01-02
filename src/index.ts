@@ -29,6 +29,7 @@ import { emojis } from "./emoji/emojis";
 import { markOffline } from "./handlers/statusHeartbeat";
 import { iconsMap } from "./helpers/assetsMap";
 import { flushQuestProgress } from "./helpers/quests";
+import { panelColor } from "./helpers/panelColor";
 
 foldersCheck();
 
@@ -91,9 +92,10 @@ client.holder = {
       const i18n = i18nManager.get(lang) || i18nManager.getDefault();
       return fastEmbed(client.holder.colors.success, i18n.t("common.success.title"), desc);
     },
-    info: (lang: string, desc: string) => {
+    info: (lang: string, desc: string, guildId?: string | null) => {
       const i18n = i18nManager.get(lang) || i18nManager.getDefault();
-      return fastEmbed(client.holder.colors.info, i18n.t("common.info.title"), desc);
+      const color = panelColor(client, guildId, client.holder.colors.info);
+      return fastEmbed(color, i18n.t("common.info.title"), desc);
     },
     fast: (color: ColorResolvable, title: string, desc: string) => {
       return fastEmbed(color, title, desc);

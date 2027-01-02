@@ -17,6 +17,9 @@ export const GuildPathMap: PathMap = {
   "settings.language": {
     field: "language",
   },
+  "settings.color": {
+    field: "panelColor",
+  },
   "utils.join_to_create.enabled": {
     field: "jtcEnabled",
   },
@@ -364,7 +367,7 @@ export const GuildPathMap: PathMap = {
   },
   settings: {
     field: "",
-    children: ["language", "prefix"],
+    children: ["language", "prefix", "color"],
   },
   utils: {
     field: "",
@@ -566,6 +569,7 @@ export const GuildPathMap: PathMap = {
 export const GuildFieldMap: Record<string, string> = {
   "settings.prefix": "prefix",
   "settings.language": "language",
+  "settings.color": "panelColor",
   "utils.join_to_create.enabled": "jtcEnabled",
   "utils.join_to_create.channel": "jtcChannel",
   "utils.join_to_create.category": "jtcCategory",

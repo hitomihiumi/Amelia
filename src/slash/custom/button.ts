@@ -20,6 +20,7 @@ import { generateID } from "../../handlers/functions";
 import fuse from "fuse.js";
 import { t } from "../../i18n/helpers";
 import { defaultPermissions } from "../../helpers/permissions";
+import { panelColor } from "../../helpers/panelColor";
 
 type ViewType = "main" | "list" | "edit" | "emoji";
 
@@ -60,7 +61,7 @@ module.exports = {
     const EMOJIS_PER_PAGE = 25;
 
     const updateMessage = async () => {
-      const embed = buildEmbed(client, lang, _schema, currentView);
+      const embed = buildEmbed(client, interaction.guildId, lang, _schema, currentView);
       const components = buildComponents(
         client,
         lang,
@@ -316,11 +317,12 @@ async function setButtons(guild: Guild, buttons: ButtonCustom[]): Promise<void> 
 
 function buildEmbed(
   client: Client,
+  guildId: string | null,
   lang: string,
   schema: ButtonCustom,
   view: ViewType,
 ): EmbedBuilder {
-  const embed = new EmbedBuilder().setColor(client.holder.colors.default);
+  const embed = new EmbedBuilder().setColor(panelColor(client, guildId));
 
   switch (view) {
     case "main":

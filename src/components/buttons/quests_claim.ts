@@ -50,7 +50,15 @@ module.exports = {
 
     const view = await getQuestDay(interaction.guild.id, interaction.user.id, info);
     await interaction.editReply(
-      questPanel(client, lang, view, interaction.user.id, emoji, info.settings),
+      questPanel(
+        client,
+        lang,
+        view,
+        interaction.user.id,
+        emoji,
+        interaction.guildId,
+        info.settings,
+      ),
     );
 
     if (!result.ok) {

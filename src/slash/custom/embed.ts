@@ -20,6 +20,7 @@ import { generateID } from "../../handlers/functions";
 import fuse from "fuse.js";
 import { t, tObject } from "../../i18n/helpers";
 import { defaultPermissions } from "../../helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 type ViewType = "main" | "list" | "edit" | "fields" | "field_edit" | "author" | "footer";
 
@@ -51,7 +52,7 @@ module.exports = {
     let _search = "";
 
     const updateMessage = async () => {
-      const embed = buildEmbed(client, lang, _schema, currentView, currentFieldIndex);
+      const embed = buildEmbed(client, interaction.guildId, lang, _schema, currentView, currentFieldIndex);
       const components = buildComponents(
         client,
         lang,
@@ -507,12 +508,13 @@ async function setEmbeds(guild: Guild, embeds: EmbedCustom[]): Promise<void> {
 
 function buildEmbed(
   client: Client,
+  guildId: string | null,
   lang: string,
   schema: EmbedCustom,
   view: ViewType,
   fieldIndex: number,
 ): EmbedBuilder {
-  const embed = new EmbedBuilder().setColor(client.holder.colors.default);
+  const embed = new EmbedBuilder().setColor(panelColor(client, guildId));
 
   switch (view) {
     case "main":

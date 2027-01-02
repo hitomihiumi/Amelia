@@ -19,6 +19,7 @@ import { loadCardBackground } from "../../helpers/canvas/cardBackground";
 import { MarriageCard } from "../../helpers/canvas/MarriageCard";
 import { defaultDisplayOptions, type ProfileCardDisplayOptions } from "../../types/helpers";
 import { t } from "../../i18n/helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 const DAY_MS = 86_400_000;
 
@@ -82,7 +83,9 @@ module.exports = {
       const text = asked
         ? t(client, lang, "marriage.info.single", subject.toString())
         : t(client, lang, "marriage.info.single_self");
-      return interaction.editReply({ embeds: [client.holder.embed.info(lang, text)] });
+      return interaction.editReply({
+        embeds: [client.holder.embed.info(lang, text, interaction.guildId)],
+      });
     }
 
     const together = togetherFor(marriage.marriedAt, new Date());
@@ -129,7 +132,7 @@ module.exports = {
     }
 
     const embed = new EmbedBuilder()
-      .setColor(client.holder.colors.default)
+      .setColor(panelColor(client, interaction.guildId))
       .setTitle(t(client, lang, "marriage.info.title"))
       .setDescription(t(client, lang, "marriage.info.pair", `<@${subject.id}>`, `<@${partnerId}>`))
       .addFields(

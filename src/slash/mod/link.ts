@@ -9,6 +9,7 @@ import {
 import { defaultPermissions } from "../../helpers";
 import { prepareModeration, replyError } from "../../helpers/moderation";
 import { t } from "../../i18n/helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 module.exports = {
   name: "link",
@@ -44,7 +45,7 @@ module.exports = {
     const disabled = t(client, ctx.lang, "commands.mod.link.disabled");
 
     const embed = new EmbedBuilder()
-      .setColor(client.holder.colors.default as any)
+      .setColor(panelColor(client, interaction.guildId))
       .setTitle(t(client, ctx.lang, "commands.mod.link.title"))
       .addFields(
         {

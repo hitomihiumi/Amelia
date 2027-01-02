@@ -16,6 +16,7 @@ import {
   LabelBuilder,
 } from "discord.js";
 import { t } from "../../i18n/helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 module.exports = {
   customId: "I_find_team:select",
@@ -114,7 +115,7 @@ module.exports = {
       // Build the result embed
       const resultEmbed = new EmbedBuilder()
         .setTitle(t(client, lang, "commands.games.embeds.find_team_result.default_title"))
-        .setColor(client.holder.colors.default)
+        .setColor(panelColor(client, interaction.guildId))
         .setTimestamp()
         .setAuthor({
           name: interaction.user.username,

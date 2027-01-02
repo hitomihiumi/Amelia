@@ -9,6 +9,7 @@ import {
 import { Guild } from "../../helpers";
 import { t } from "../../i18n/helpers";
 import { handleScenarioInteraction } from "../../handlers/scenarios";
+import { loadPanelColor } from "../../helpers/panelColor";
 
 /**
  * Components may carry a dynamic payload after a pipe
@@ -22,6 +23,7 @@ function baseCustomId(customId: string): string {
 module.exports = async (client: Client, interaction: any) => {
   let guild = interaction.guild ? new Guild(client, interaction.guild) : undefined;
   let lang = guild ? await guild.get(`settings.language`) : "en";
+  await loadPanelColor(interaction.guildId);
 
   // Check for custom scenario interactions first (for custom IDs)
   if (
@@ -79,6 +81,7 @@ module.exports = async (client: Client, interaction: any) => {
                 onCoolDown(interaction, command, client),
                 command.name,
               ),
+              interaction.guildId,
             ),
           ],
         });
@@ -99,6 +102,7 @@ module.exports = async (client: Client, interaction: any) => {
             client.holder.embed.info(
               lang,
               t(client, lang, "events.interaction_create.component_permission"),
+              interaction.guildId,
             ),
           ],
           flags: MessageFlagsBitField.Flags.Ephemeral,
@@ -122,6 +126,7 @@ module.exports = async (client: Client, interaction: any) => {
             client.holder.embed.info(
               lang,
               t(client, lang, "events.interaction_create.component_not_active"),
+              interaction.guildId,
             ),
           ],
           flags: MessageFlagsBitField.Flags.Ephemeral,
@@ -149,6 +154,7 @@ module.exports = async (client: Client, interaction: any) => {
             client.holder.embed.info(
               lang,
               t(client, lang, "events.interaction_create.component_not_active"),
+              interaction.guildId,
             ),
           ],
           flags: MessageFlagsBitField.Flags.Ephemeral,
@@ -176,6 +182,7 @@ module.exports = async (client: Client, interaction: any) => {
             client.holder.embed.info(
               lang,
               t(client, lang, "events.interaction_create.component_not_active"),
+              interaction.guildId,
             ),
           ],
           flags: MessageFlagsBitField.Flags.Ephemeral,
@@ -199,6 +206,7 @@ module.exports = async (client: Client, interaction: any) => {
             client.holder.embed.info(
               lang,
               t(client, lang, "events.interaction_create.component_not_active"),
+              interaction.guildId,
             ),
           ],
           flags: MessageFlagsBitField.Flags.Ephemeral,
