@@ -16,6 +16,7 @@ import { Guild } from "../Guild";
 import {
   ModerationCaseSource,
   ModerationCaseType,
+  ModerationForm,
   ModerationSubmissionAnswer,
   ModerationSubmissionKind,
   ModerationSubmissionStatus,
@@ -641,11 +642,18 @@ export class ModerationService {
       )
       .setTimestamp(submission.createdAt);
 
+    // An anonymous form promises that the channel never shows the author, also after the message is
+    // updated. The id stays in the database for the limits and the answer.
+    const form = (await this.guild.get(
+      kind === "appeal" ? "moderation.forms.appeal" : "moderation.forms.report",
+    )) as ModerationForm | null;
+
     embed.addFields({
       name: t(this.client, language, "moderation.submission.author"),
-      value: submission.authorId
-        ? `<@${submission.authorId}> (\`${submission.authorId}\`)`
-        : t(this.client, language, "moderation.submission.anonymous"),
+      value:
+        submission.authorId && !form?.allow_anonymous
+          ? `<@${submission.authorId}> (\`${submission.authorId}\`)`
+          : t(this.client, language, "moderation.submission.anonymous"),
       inline: true,
     });
 
