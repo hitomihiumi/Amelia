@@ -45,27 +45,52 @@ that the enabled events resolve to, and removes the ones that are no longer used
 Kicks are not a gateway event: `guildMemberRemove` asks the Discord audit log whether the departure
 was a kick and logs `member_kick` instead of `member_leave` when it was.
 
+## What an entry looks like
+
+| Part | Content |
+| --- | --- |
+| Author | The member the entry is about, or the server for channels, roles and settings. |
+| Title | An emoji and the name of the event (`audit.titles.*`). |
+| Description | What happened, in a sentence (`audit.events.*`). |
+| Fields | The details: who did it, why, and the values before and after. |
+| Footer | The ids of what the entry is about, and the time. |
+
+The layout and Discord's size limits live in `buildAuditEmbed` (`src/helpers/audit/embed.ts`).
+
 ## Writing an entry
 
 ```ts
 const audit = new AuditLogger(client, guild);
+const filter = { subject: { bot: user.bot } };
 
-await audit.log("member_join", {
-  header: await audit.t("audit.events.member_join", `<@${member.id}>`, member.user.username),
-  lines: [{ label: await audit.t("audit.fields.registered"), value: absoluteDate(created) }],
-  thumbnail: member.user.displayAvatarURL({ size: 256 }),
-  footer: await audit.t("audit.footer.member", member.id),
-  subject: { bot: member.user.bot, roleIds: [...member.roles.cache.keys()] },
+// Ask first: gathering the details can take requests to Discord.
+if (!(await audit.wants("member_ban", filter))) return;
+
+const words = await audit.words();
+const entry = await audit.fetchExecutor(AuditLogEvent.MemberBanAdd, user.id);
+
+await audit.log("member_ban", {
+  author: personAuthor(user),
+  description: words.t("audit.events.member_ban", `<@${user.id}>`, user.username),
+  fields: [
+    words.field("moderator", entry?.executor && describeUser(entry.executor)),
+    words.field("reason", entry?.reason || words.t("audit.none"), false),
+  ],
+  footer: words.ids({ member: user.id }),
+  ...filter,
 });
 ```
 
-`log()` checks the master switch, the per-event switch and the ignore lists (`ignore_channels`,
-`ignore_roles`, `ignore_bots`) before sending, so callers never have to. Sends are serialized per
-channel.
+A field whose value is empty is left out, so a handler passes what it has without checking each
+value. `words.field` is inline unless its last argument is `false`.
 
-Deletions performed by the bot itself carry a reason: auto moderation calls
-`AuditLogger.markDeletion(messageId, reason)` right before deleting, and `messageDelete` picks it
-up within 15 seconds and renders it as “Reason: Auto moderation: Links”.
+`log()` checks the master switch, the per-event switch and the ignore lists (`ignore_channels`,
+`ignore_roles`, `ignore_bots`) before sending; `wants()` answers the same question without sending
+anything. Sends are serialized per channel.
+
+A feature that deletes a message itself can name why: `AuditLogger.markDeletion(messageId, reason)`
+right before deleting, and `messageDelete` shows the reason if the event arrives within 15 seconds.
+Nothing in the bot calls it at the moment.
 
 ## Message content
 
@@ -85,7 +110,8 @@ and one insert in `messageCreate` are all it would take if that becomes necessar
 ## Permissions
 
 - **Manage Webhooks** in every channel the log posts to.
-- **View Audit Log** on the server, to name the moderator behind bans, kicks and role changes.
+- **View Audit Log** on the server, to name who was behind a ban, a kick or a change to members,
+  channels, roles and server settings.
   Without it those entries are still written, just without the moderator and the reason.
 
 ## Configuration paths

@@ -13,13 +13,14 @@ import { prisma } from "../../database";
 import { Guild } from "../Guild";
 import { findGuildChannel } from "../guildChannel";
 import {
-  AUDIT_EVENT_COLOR,
   AuditEventKey,
   AuditSettings,
   resolveAuditChannel,
   resolveAuditEvent,
 } from "../../types/helpers";
 import { t } from "../../i18n/helpers";
+import type { TranslationKey, TranslationSchema } from "../../types/i18n/TranslationSchema";
+import { AuditEmbedInput, AuditField, buildAuditEmbed } from "./embed";
 
 /** Webhook clients live as long as the process; one per channel. */
 const webhookCache = new Map<string, WebhookClient>();
@@ -34,25 +35,28 @@ const channelQueue = new Map<string, Promise<unknown>>();
 const deletionReasons = new Map<string, { reason: string; expires: number }>();
 const DELETION_REASON_TTL = 15_000;
 
-export interface AuditLine {
-  label: string;
-  value: string;
-}
-
-export interface AuditPayload {
-  /** Bold headline of the entry, already localized. */
-  header: string;
-  /** Short `label: value` lines rendered under the headline. */
-  lines?: AuditLine[];
-  /** Bigger blocks (message content, diffs) rendered as embed fields. */
-  fields?: { name: string; value: string; inline?: boolean }[];
-  thumbnail?: string | null;
-  /** Footer text, usually the id of the subject. */
-  footer?: string;
+/** What `ignore_channels`, `ignore_roles` and `ignore_bots` are matched against. */
+export interface AuditFilter {
   /** Channel the event happened in — checked against the ignore list. */
   sourceChannelId?: string | null;
   /** Subject of the event — checked against the ignored roles and bots. */
   subject?: { bot?: boolean; roleIds?: string[] } | null;
+}
+
+/** An entry without its title, which follows from the event. */
+export type AuditPayload = Omit<AuditEmbedInput, "title"> & AuditFilter;
+
+export type AuditFieldKey = keyof TranslationSchema["audit"]["fields"];
+
+export type AuditFooterKey = keyof TranslationSchema["audit"]["footer"];
+
+/** Translation helpers bound to the language of the server. */
+export interface AuditWords {
+  t(key: TranslationKey, ...args: any[]): string;
+  /** A field named after `audit.fields.<key>`; inline unless said otherwise. */
+  field(key: AuditFieldKey, value: string | null | undefined, inline?: boolean): AuditField;
+  /** The ids an entry is about, for its footer. */
+  ids(ids: Partial<Record<AuditFooterKey, string>>): string;
 }
 
 /**
@@ -92,17 +96,69 @@ export class AuditLogger {
     return entry.expires >= Date.now() ? entry.reason : null;
   }
 
-  public async settings(): Promise<AuditSettings> {
-    return (await this.guild.get("audit")) as AuditSettings;
+  /** One logger serves one event, so both are read from the database once. */
+  private cachedSettings?: Promise<AuditSettings>;
+  private cachedLanguage?: Promise<string>;
+
+  public settings(): Promise<AuditSettings> {
+    this.cachedSettings ??= this.guild.get("audit") as Promise<AuditSettings>;
+    return this.cachedSettings;
   }
 
-  public async language(): Promise<string> {
-    return await this.guild.get("settings.language");
+  public language(): Promise<string> {
+    this.cachedLanguage ??= this.guild.get("settings.language") as Promise<string>;
+    return this.cachedLanguage;
   }
 
-  /** Translate an audit key in the guild language. */
-  public async t(key: string, ...args: any[]): Promise<string> {
-    return t(this.client, await this.language(), key as any, ...args);
+  public async words(): Promise<AuditWords> {
+    const lang = await this.language();
+    const translate = (key: TranslationKey, ...args: any[]) => t(this.client, lang, key, ...args);
+
+    return {
+      t: translate,
+      field: (key, value, inline = true) => ({
+        name: translate(`audit.fields.${key}` as TranslationKey),
+        value,
+        inline,
+      }),
+      ids: (ids) =>
+        Object.entries(ids)
+          .map(([key, id]) => translate(`audit.footer.${key}` as TranslationKey, id))
+          .join(" • "),
+    };
+  }
+
+  /** The channel an entry goes to, or `null` when it is switched off or ignored. */
+  private async channelFor(event: AuditEventKey, filter: AuditFilter): Promise<string | null> {
+    const settings = await this.settings();
+    if (!settings?.enabled) return null;
+    if (!resolveAuditEvent(settings.events, event).enabled) return null;
+
+    if (filter.sourceChannelId && settings.ignore_channels?.includes(filter.sourceChannelId)) {
+      return null;
+    }
+    if (settings.ignore_bots && filter.subject?.bot) return null;
+    if (
+      filter.subject?.roleIds?.length &&
+      settings.ignore_roles?.some((role) => filter.subject!.roleIds!.includes(role))
+    ) {
+      return null;
+    }
+
+    return resolveAuditChannel(settings, event);
+  }
+
+  /**
+   * Whether an entry would be posted. Handlers ask before gathering what goes
+   * into it, which can mean requests to Discord.
+   */
+  public async wants(event: AuditEventKey, filter: AuditFilter = {}): Promise<boolean> {
+    try {
+      return (await this.channelFor(event, filter)) !== null;
+    } catch (error) {
+      console.error(`[Audit] Failed to read the settings for ${event}:`, error);
+      return false;
+    }
   }
 
   /**
@@ -111,57 +167,23 @@ export class AuditLogger {
    */
   public async log(event: AuditEventKey, payload: AuditPayload): Promise<void> {
     try {
-      const settings = await this.settings();
-      if (!settings?.enabled) return;
-
-      const config = resolveAuditEvent(settings.events, event);
-      if (!config.enabled) return;
-
-      if (payload.sourceChannelId && settings.ignore_channels?.includes(payload.sourceChannelId)) {
-        return;
-      }
-      if (settings.ignore_bots && payload.subject?.bot) return;
-      if (
-        payload.subject?.roleIds?.length &&
-        settings.ignore_roles?.some((role) => payload.subject!.roleIds!.includes(role))
-      ) {
-        return;
-      }
-
-      const channelId = resolveAuditChannel(settings, event);
+      const channelId = await this.channelFor(event, payload);
       if (!channelId) return;
 
-      await this.enqueue(channelId, settings, this.buildEmbed(event, payload));
+      const words = await this.words();
+      const embed = buildAuditEmbed(event, {
+        author: {
+          name: this.discordGuild.name,
+          icon_url: this.discordGuild.iconURL({ size: 128 }) ?? undefined,
+        },
+        ...payload,
+        title: words.t(`audit.titles.${event}` as TranslationKey),
+      });
+
+      await this.enqueue(channelId, await this.settings(), embed);
     } catch (error) {
       console.error(`[Audit] Failed to log ${event}:`, error);
     }
-  }
-
-  private buildEmbed(event: AuditEventKey, payload: AuditPayload): APIEmbed {
-    const lines = [`**${payload.header}**`];
-
-    for (const line of payload.lines ?? []) {
-      lines.push(`**${line.label}:** ${line.value}`);
-    }
-
-    const embed: APIEmbed = {
-      color: AUDIT_EVENT_COLOR[event],
-      description: lines.join("\n").slice(0, 4000),
-      timestamp: new Date().toISOString(),
-    };
-
-    if (payload.fields?.length) {
-      embed.fields = payload.fields.map((field) => ({
-        name: field.name.slice(0, 256),
-        value: field.value.slice(0, 1024),
-        inline: field.inline,
-      }));
-    }
-
-    if (payload.thumbnail) embed.thumbnail = { url: payload.thumbnail };
-    if (payload.footer) embed.footer = { text: payload.footer.slice(0, 2048) };
-
-    return embed;
   }
 
   /** Keep one in-flight request per channel. */

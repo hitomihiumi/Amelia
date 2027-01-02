@@ -1,5 +1,11 @@
 import { AuditLogEvent, Client, GuildMember, PartialGuildMember } from "discord.js";
-import { AuditLogger, describeUser } from "../../helpers/audit";
+import {
+  AuditLogger,
+  dateTime,
+  describeUser,
+  personAuthor,
+  roleMentions,
+} from "../../helpers/audit";
 import { clearUserMemories } from "../../helpers/ai";
 import { markLeft } from "../../helpers/members";
 import { endMarriageOfLeaver, partnerOf, readMarriageSettings, setSpouseRole } from "../../helpers/marriage";
@@ -27,30 +33,46 @@ module.exports = async (client: Client, member: GuildMember | PartialGuildMember
     .catch((error) => console.error("[Marriage] Could not end the marriage of a leaver:".red, error));
 
   const audit = new AuditLogger(client, member.guild);
+  if (!(await audit.wants("member_leave")) && !(await audit.wants("member_kick"))) return;
+
+  const words = await audit.words();
 
   // A kick looks exactly like a leave on the gateway; the audit log tells them apart.
   const kick = await audit.fetchExecutor(AuditLogEvent.MemberKick, member.id);
 
+  // What the member had on the server; unknown when they were not cached.
+  const history = [
+    words.field("joined", dateTime(member.joinedTimestamp)),
+    words.field("member_count", String(member.guild.memberCount)),
+    words.field(
+      "roles",
+      member.partial ? null : roleMentions(member.roles.cache.values(), words.t("audit.none")),
+      false,
+    ),
+  ];
+  const common = {
+    author: personAuthor(member.user),
+    thumbnail: member.user.displayAvatarURL({ size: 256 }),
+    footer: words.ids({ member: member.id }),
+  };
+
   if (kick) {
     return await audit.log("member_kick", {
-      header: await audit.t("audit.events.member_kick", `<@${member.id}>`, member.user.username),
-      lines: [
-        { label: await audit.t("audit.fields.moderator"), value: describeUser(kick.executor) },
-        {
-          label: await audit.t("audit.fields.reason"),
-          value: kick.reason || (await audit.t("audit.none")),
-        },
+      ...common,
+      description: words.t("audit.events.member_kick", `<@${member.id}>`, member.user.username),
+      fields: [
+        words.field("moderator", kick.executor && describeUser(kick.executor), false),
+        words.field("reason", kick.reason || words.t("audit.none"), false),
+        ...history,
       ],
-      thumbnail: member.user.displayAvatarURL({ size: 256 }),
-      footer: await audit.t("audit.footer.member", member.id),
       subject: { bot: member.user.bot },
     });
   }
 
   await audit.log("member_leave", {
-    header: await audit.t("audit.events.member_leave", `<@${member.id}>`, member.user.username),
-    thumbnail: member.user.displayAvatarURL({ size: 256 }),
-    footer: await audit.t("audit.footer.member", member.id),
+    ...common,
+    description: words.t("audit.events.member_leave", `<@${member.id}>`, member.user.username),
+    fields: history,
     subject: { bot: member.user.bot, roleIds: [...member.roles.cache.keys()] },
   });
 };
