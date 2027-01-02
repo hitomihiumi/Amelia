@@ -24,6 +24,7 @@ import {
 import { defaultPermissions, Guild, canvasUtil } from "../../helpers";
 import { t } from "../../i18n/helpers";
 import { generateID } from "../../handlers/functions";
+import { panelColor } from "../../helpers/panelColor";
 
 interface FindTeamSettings {
   enabled: boolean;
@@ -82,7 +83,7 @@ module.exports = {
       emojiPage,
       EMOJIS_PER_PAGE,
     );
-    let embed = buildEmbed(client, lang, settings, currentView);
+    let embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
     let attachment: AttachmentBuilder | null = null;
 
     const msg = await interaction.editReply({ embeds: [embed], components });
@@ -97,7 +98,7 @@ module.exports = {
           case "NI_games:toggle":
             settings.enabled = !settings.enabled;
             await mostUsedQueries.setEnabled(guild, settings.enabled);
-            embed = buildEmbed(client, lang, settings, currentView);
+            embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
             await i.update({
               embeds: [embed],
               components: buildComponents(
@@ -127,6 +128,7 @@ module.exports = {
             }
             embed = buildEmbed(
               client,
+              interaction.guildId,
               lang,
               settings,
               currentView,
@@ -183,7 +185,7 @@ module.exports = {
                 flags: MessageFlagsBitField.Flags.Ephemeral,
               });
 
-              embed = buildEmbed(client, lang, settings, currentView);
+              embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
               await interaction.editReply({
                 embeds: [embed],
                 components: buildComponents(
@@ -280,7 +282,7 @@ module.exports = {
             await mostUsedQueries.setGames(guild, settings.games);
             currentView = "games";
             currentGameIndex = 0;
-            embed = buildEmbed(client, lang, settings, currentView);
+            embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
             await i.update({
               embeds: [embed],
               components: buildComponents(
@@ -305,7 +307,14 @@ module.exports = {
           case "NI_games:edit_emoji":
             currentView = "game_emoji";
             emojiPage = 0;
-            embed = buildEmbed(client, lang, settings, currentView, currentGameIndex);
+            embed = buildEmbed(
+              client,
+              interaction.guildId,
+              lang,
+              settings,
+              currentView,
+              currentGameIndex,
+            );
             await i.update({
               embeds: [embed],
               components: buildComponents(
@@ -326,7 +335,14 @@ module.exports = {
           case "NI_games:reset_emoji":
             settings.games[currentGameIndex].emoji = "🎮";
             await mostUsedQueries.setGames(guild, settings.games);
-            embed = buildEmbed(client, lang, settings, currentView, currentGameIndex);
+            embed = buildEmbed(
+              client,
+              interaction.guildId,
+              lang,
+              settings,
+              currentView,
+              currentGameIndex,
+            );
             await i.update({
               embeds: [embed],
               components: buildComponents(
@@ -346,7 +362,14 @@ module.exports = {
 
           case "NI_games:emoji_prev":
             emojiPage = Math.max(0, emojiPage - 1);
-            embed = buildEmbed(client, lang, settings, currentView, currentGameIndex);
+            embed = buildEmbed(
+              client,
+              interaction.guildId,
+              lang,
+              settings,
+              currentView,
+              currentGameIndex,
+            );
             await i.update({
               embeds: [embed],
               components: buildComponents(
@@ -367,7 +390,14 @@ module.exports = {
             const totalEmojis = interaction.guild?.emojis.cache.size || 0;
             const maxPage = Math.ceil(totalEmojis / EMOJIS_PER_PAGE) - 1;
             emojiPage = Math.min(maxPage, emojiPage + 1);
-            embed = buildEmbed(client, lang, settings, currentView, currentGameIndex);
+            embed = buildEmbed(
+              client,
+              interaction.guildId,
+              lang,
+              settings,
+              currentView,
+              currentGameIndex,
+            );
             await i.update({
               embeds: [embed],
               components: buildComponents(
@@ -399,7 +429,14 @@ module.exports = {
             await mostUsedQueries.setGames(guild, settings.games);
             currentView = "game_edit";
             currentFieldIndex = 0;
-            embed = buildEmbed(client, lang, settings, currentView, currentGameIndex);
+            embed = buildEmbed(
+              client,
+              interaction.guildId,
+              lang,
+              settings,
+              currentView,
+              currentGameIndex,
+            );
             await i.update({
               embeds: [embed],
               components: buildComponents(
@@ -617,6 +654,7 @@ module.exports = {
             } else {
               embed = buildEmbed(
                 client,
+                interaction.guildId,
                 lang,
                 settings,
                 currentView,
@@ -701,7 +739,7 @@ module.exports = {
         switch (i.customId) {
           case "NI_games:main_menu":
             currentView = i.values[0] as ViewType;
-            embed = buildEmbed(client, lang, settings, currentView);
+            embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
             await i.update({
               embeds: [embed],
               components: buildComponents(
@@ -736,7 +774,14 @@ module.exports = {
                 flags: MessageFlagsBitField.Flags.Ephemeral,
               });
 
-              embed = buildEmbed(client, lang, settings, currentView, currentGameIndex);
+              embed = buildEmbed(
+                client,
+                interaction.guildId,
+                lang,
+                settings,
+                currentView,
+                currentGameIndex,
+              );
               await interaction.editReply({
                 embeds: [embed],
                 components: buildComponents(
@@ -807,7 +852,7 @@ module.exports = {
                 await mostUsedQueries.setEmbed(guild, settings.embed);
               }
 
-              embed = buildEmbed(client, lang, settings, currentView);
+              embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
               await interaction.editReply({
                 embeds: [embed],
                 components: buildComponents(
@@ -866,7 +911,14 @@ module.exports = {
                 currentGameIndex = settings.games.length - 1;
                 currentView = "game_edit";
 
-                embed = buildEmbed(client, lang, settings, currentView, currentGameIndex);
+                embed = buildEmbed(
+                  client,
+                  interaction.guildId,
+                  lang,
+                  settings,
+                  currentView,
+                  currentGameIndex,
+                );
                 await interaction.editReply({
                   embeds: [embed],
                   components: buildComponents(
@@ -888,7 +940,14 @@ module.exports = {
             } else {
               currentGameIndex = settings.games.findIndex((g) => g.id === i.values[0]);
               currentView = "game_edit";
-              embed = buildEmbed(client, lang, settings, currentView, currentGameIndex);
+              embed = buildEmbed(
+                client,
+                interaction.guildId,
+                lang,
+                settings,
+                currentView,
+                currentGameIndex,
+              );
               await i.update({
                 embeds: [embed],
                 components: buildComponents(
@@ -910,7 +969,14 @@ module.exports = {
           case "NI_games:fields_menu":
             if (i.values[0] === "main") {
               currentView = "game_edit";
-              embed = buildEmbed(client, lang, settings, currentView, currentGameIndex);
+              embed = buildEmbed(
+                client,
+                interaction.guildId,
+                lang,
+                settings,
+                currentView,
+                currentGameIndex,
+              );
               await i.update({
                 embeds: [embed],
                 components: buildComponents(
@@ -1034,7 +1100,7 @@ module.exports = {
             content: t(client, lang, "commands.games.messages.channel_set", `<#${i.values[0]}>`),
             flags: MessageFlagsBitField.Flags.Ephemeral,
           });
-          embed = buildEmbed(client, lang, settings, currentView);
+          embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
           await interaction.editReply({
             embeds: [embed],
             components: buildComponents(
@@ -1062,7 +1128,7 @@ module.exports = {
             ),
             flags: MessageFlagsBitField.Flags.Ephemeral,
           });
-          embed = buildEmbed(client, lang, settings, currentView);
+          embed = buildEmbed(client, interaction.guildId, lang, settings, currentView);
           await interaction.editReply({
             embeds: [embed],
             components: buildComponents(
@@ -1086,7 +1152,14 @@ module.exports = {
         if (i.customId === "NI_games:edit_role") {
           settings.games[currentGameIndex].role = i.values[0] || null;
           await mostUsedQueries.setGames(guild, settings.games);
-          embed = buildEmbed(client, lang, settings, currentView, currentGameIndex);
+          embed = buildEmbed(
+            client,
+            interaction.guildId,
+            lang,
+            settings,
+            currentView,
+            currentGameIndex,
+          );
           await i.update({
             embeds: [embed],
             components: buildComponents(
@@ -1118,13 +1191,14 @@ module.exports = {
 
 function buildEmbed(
   client: Client,
+  guildId: string | null,
   lang: string,
   settings: FindTeamSettings,
   view: ViewType,
   gameIndex?: number,
   fieldIndex?: number,
 ): EmbedBuilder {
-  const embed = new EmbedBuilder().setColor(client.holder.colors.default);
+  const embed = new EmbedBuilder().setColor(panelColor(client, guildId));
 
   switch (view) {
     case "main":

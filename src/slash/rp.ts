@@ -3,6 +3,7 @@ import nekos from "nekos.life";
 import { Client, EmbedBuilder, MessageFlags } from "discord.js";
 import { defaultPermissions, Guild } from "../helpers";
 import { t } from "../i18n/helpers";
+import { panelColor } from "../helpers/panelColor";
 
 const neko = new nekos();
 
@@ -78,7 +79,7 @@ module.exports = {
     await interaction.reply({
       embeds: [
         new EmbedBuilder()
-          .setColor(client.holder.colors.default)
+          .setColor(panelColor(client, interaction.guildId))
           .setTitle(t(client, lang, `commands.rp.embeds.${action}.title`))
           .setDescription(
             t(

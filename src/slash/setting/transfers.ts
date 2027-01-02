@@ -112,6 +112,7 @@ module.exports = {
       embeds: [
         settingsEmbed(
           client,
+          interaction.guildId,
           t(client, lang, "transfers.settings.title"),
           [
             {

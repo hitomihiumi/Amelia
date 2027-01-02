@@ -21,6 +21,7 @@ import {
 import { Guild, customUtil } from "../../helpers";
 import { t } from "../../i18n/helpers";
 import { defaultPermissions } from "../../helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 type ViewType =
   | "main"
@@ -448,7 +449,7 @@ async function buildEmbed(
   view: ViewType,
   guild: Guild,
 ): Promise<EmbedBuilder> {
-  const embed = new EmbedBuilder().setColor(client.holder.colors.default);
+  const embed = new EmbedBuilder().setColor(panelColor(client, guild.guild.id));
 
   switch (view) {
     case "main":

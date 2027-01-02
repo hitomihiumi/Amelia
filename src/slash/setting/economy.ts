@@ -21,6 +21,7 @@ import { defaultPermissions, Guild } from "../../helpers";
 import { t } from "../../i18n/helpers";
 import { GuildSchema } from "../../types/helpers";
 import { GuildEmoji } from "discord.js";
+import { panelColor } from "../../helpers/panelColor";
 
 type EconomySettings = GuildSchema["economy"];
 type IncomeType = "work" | "timely" | "daily" | "weekly" | "level_up" | "bump" | "rob" | "slots";
@@ -75,6 +76,7 @@ module.exports = {
     );
     let embed = buildEmbed(
       client,
+      interaction.guildId,
       lang,
       settings,
       currentView,
@@ -120,6 +122,7 @@ module.exports = {
           );
           embed = buildEmbed(
             client,
+            interaction.guildId,
             lang,
             settings,
             currentView,
@@ -146,6 +149,7 @@ module.exports = {
           );
           embed = buildEmbed(
             client,
+            interaction.guildId,
             lang,
             settings,
             currentView,
@@ -176,6 +180,7 @@ module.exports = {
           );
           embed = buildEmbed(
             client,
+            interaction.guildId,
             lang,
             settings,
             currentView,
@@ -200,6 +205,7 @@ module.exports = {
           );
           embed = buildEmbed(
             client,
+            interaction.guildId,
             lang,
             settings,
             currentView,
@@ -226,6 +232,7 @@ module.exports = {
           );
           embed = buildEmbed(
             client,
+            interaction.guildId,
             lang,
             settings,
             currentView,
@@ -288,6 +295,7 @@ module.exports = {
               );
               embed = buildEmbed(
                 client,
+                interaction.guildId,
                 lang,
                 settings,
                 currentView,
@@ -366,6 +374,7 @@ module.exports = {
           );
           embed = buildEmbed(
             client,
+            interaction.guildId,
             lang,
             settings,
             currentView,
@@ -456,6 +465,7 @@ module.exports = {
               );
               embed = buildEmbed(
                 client,
+                interaction.guildId,
                 lang,
                 settings,
                 currentView,
@@ -532,6 +542,7 @@ module.exports = {
               );
               embed = buildEmbed(
                 client,
+                interaction.guildId,
                 lang,
                 settings,
                 currentView,
@@ -601,6 +612,7 @@ module.exports = {
               );
               embed = buildEmbed(
                 client,
+                interaction.guildId,
                 lang,
                 settings,
                 currentView,
@@ -708,6 +720,7 @@ module.exports = {
               );
               embed = buildEmbed(
                 client,
+                interaction.guildId,
                 lang,
                 settings,
                 currentView,
@@ -818,6 +831,7 @@ module.exports = {
               );
               embed = buildEmbed(
                 client,
+                interaction.guildId,
                 lang,
                 settings,
                 currentView,
@@ -957,6 +971,7 @@ module.exports = {
               );
               embed = buildEmbed(
                 client,
+                interaction.guildId,
                 lang,
                 settings,
                 currentView,
@@ -1089,6 +1104,7 @@ module.exports = {
               );
               embed = buildEmbed(
                 client,
+                interaction.guildId,
                 lang,
                 settings,
                 currentView,
@@ -1136,6 +1152,7 @@ module.exports = {
           );
           embed = buildEmbed(
             client,
+            interaction.guildId,
             lang,
             settings,
             currentView,
@@ -1167,6 +1184,7 @@ module.exports = {
           );
           embed = buildEmbed(
             client,
+            interaction.guildId,
             lang,
             settings,
             currentView,
@@ -1191,6 +1209,7 @@ module.exports = {
           );
           embed = buildEmbed(
             client,
+            interaction.guildId,
             lang,
             settings,
             currentView,
@@ -1216,6 +1235,7 @@ module.exports = {
           );
           embed = buildEmbed(
             client,
+            interaction.guildId,
             lang,
             settings,
             currentView,
@@ -1253,6 +1273,7 @@ module.exports = {
             );
             embed = buildEmbed(
               client,
+              interaction.guildId,
               lang,
               settings,
               currentView,
@@ -1343,6 +1364,7 @@ module.exports = {
               );
               embed = buildEmbed(
                 client,
+                interaction.guildId,
                 lang,
                 settings,
                 currentView,
@@ -1381,6 +1403,7 @@ module.exports = {
 
 function buildEmbed(
   client: Client,
+  guildId: string | null,
   lang: string,
   settings: EconomySettings,
   view: ViewType,
@@ -1389,7 +1412,7 @@ function buildEmbed(
   emojiPage: number = 0,
   emojisPerPage: number = 25,
 ): EmbedBuilder {
-  const embed = new EmbedBuilder().setColor(client.holder.colors.default);
+  const embed = new EmbedBuilder().setColor(panelColor(client, guildId));
 
   if (view === "main") {
     embed

@@ -7,6 +7,7 @@ import {
   PermissionsBitField,
 } from "discord.js";
 import { t } from "../i18n/helpers";
+import { panelColor } from "./panelColor";
 
 /** The owner and whoever can manage the server may change settings. */
 export function canManageSettings(interaction: ChatInputCommandInteraction): boolean {
@@ -37,12 +38,13 @@ export function onOff(client: Client, lang: string, value: boolean): string {
 /** The panel every settings command ends with: the title, the fields and a line about the save. */
 export function settingsEmbed(
   client: Client,
+  guildId: string | null,
   title: string,
   fields: Array<{ name: string; value: string }>,
   note?: string,
 ): EmbedBuilder {
   const embed = new EmbedBuilder()
-    .setColor(client.holder.colors.info)
+    .setColor(panelColor(client, guildId, client.holder.colors.info))
     .setTitle(title)
     .addFields(fields.map((field) => ({ ...field, inline: true })));
   if (note) embed.setDescription(note);

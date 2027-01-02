@@ -24,6 +24,7 @@ import {
 import { defaultPermissions, Guild } from "../../helpers";
 import { t } from "../../i18n/helpers";
 import { prisma } from "../../database";
+import { panelColor } from "../../helpers/panelColor";
 
 interface RoleBackupData {
   id: string;
@@ -121,7 +122,7 @@ module.exports = {
     await loadBackups();
 
     const buildEmbed = (): EmbedBuilder => {
-      const embed = new EmbedBuilder().setColor(client.holder.colors.default);
+      const embed = new EmbedBuilder().setColor(panelColor(client, interaction.guildId));
 
       switch (currentView) {
         case "main":

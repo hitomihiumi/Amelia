@@ -20,6 +20,7 @@ import {
 import { defaultPermissions, Guild } from "../../helpers";
 import { t } from "../../i18n/helpers";
 import { JtcMode, normalizeJtcMode } from "../../helpers/jtcState";
+import { panelColor } from "../../helpers/panelColor";
 
 module.exports = {
   name: "jtc",
@@ -80,7 +81,7 @@ module.exports = {
 
     let embed = new EmbedBuilder()
       .setTitle(`${t(client, lang, "commands.jtc.embeds.title")}`)
-      .setColor(client.holder.colors.default)
+      .setColor(panelColor(client, interaction.guildId))
       .setDescription(`${t(client, lang, "commands.jtc.embeds.description")}`);
 
     embed = updateFields(embed, client, lang, settings, interaction);

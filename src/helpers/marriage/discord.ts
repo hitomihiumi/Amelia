@@ -2,6 +2,7 @@ import { type Client, EmbedBuilder, type Guild as DiscordGuild } from "discord.j
 import { t } from "../../i18n/helpers";
 import type { MarriageSettings } from "../../types/helpers/MarriageSchema";
 import type { Together } from "./rules";
+import { loadPanelColor, panelColor } from "../panelColor";
 
 /** The id of the answer buttons under a proposal: `I_marry:answer|<proposer>|<target>|<accept|decline>`. */
 export const MARRY_ANSWER_ID = "I_marry:answer";
@@ -57,8 +58,9 @@ export async function announceMarriage(
   const channel = guild.channels.cache.get(settings.announce_channel);
   if (!channel || !channel.isTextBased() || !("send" in channel)) return;
 
+  await loadPanelColor(guild.id);
   const embed = new EmbedBuilder()
-    .setColor(client.holder.colors.default)
+    .setColor(panelColor(client, guild.id))
     .setDescription(options.description);
   if (options.title) embed.setTitle(options.title);
 

@@ -166,6 +166,7 @@ module.exports = {
       embeds: [
         settingsEmbed(
           client,
+          interaction.guildId,
           t(client, lang, "marriage.settings.title"),
           [
             {

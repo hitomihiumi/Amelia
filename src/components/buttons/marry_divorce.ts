@@ -12,6 +12,7 @@ import {
 } from "../../helpers/marriage";
 import { currencyEmoji, money } from "../../helpers/money";
 import { t } from "../../i18n/helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 /**
  * The buttons under `/divorce`: `I_marry:divorce|<member>|<confirm|keep>`.
@@ -38,10 +39,10 @@ module.exports = {
       interaction.editReply({ embeds: [embed], components: [] });
 
     if (Date.now() - interaction.message.createdTimestamp > PROPOSAL_TTL_MS) {
-      return finish(client.holder.embed.info(lang, t(client, lang, "marriage.divorce.expired")));
+      return finish(client.holder.embed.info(lang, t(client, lang, "marriage.divorce.expired"), interaction.guildId));
     }
     if (answer === "keep") {
-      return finish(client.holder.embed.info(lang, t(client, lang, "marriage.divorce.kept")));
+      return finish(client.holder.embed.info(lang, t(client, lang, "marriage.divorce.kept"), interaction.guildId));
     }
 
     const settings = await readMarriageSettings(interaction.guild.id);
@@ -78,7 +79,7 @@ module.exports = {
       await channel
         .send({
           content: `<@${partnerId}>`,
-          embeds: [new EmbedBuilder().setColor(client.holder.colors.default).setDescription(text)],
+          embeds: [new EmbedBuilder().setColor(panelColor(client, interaction.guildId)).setDescription(text)],
           allowedMentions: { users: [partnerId] },
         })
         .catch(() => {});

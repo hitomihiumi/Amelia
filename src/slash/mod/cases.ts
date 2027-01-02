@@ -3,6 +3,7 @@ import {Client, ChatInputCommandInteraction, EmbedBuilder, MessageFlags, Message
 import { defaultPermissions } from "../../helpers";
 import { prepareModeration } from "../../helpers/moderation";
 import { t } from "../../i18n/helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 const PER_PAGE = 10;
 
@@ -49,7 +50,7 @@ module.exports = {
     const pages = Math.max(1, Math.ceil(total / PER_PAGE));
 
     const embed = new EmbedBuilder()
-      .setColor(client.holder.colors.default)
+      .setColor(panelColor(client, interaction.guildId))
       .setTitle(
         t(
           client,

@@ -20,6 +20,7 @@ import { Guild, canvasUtil, customUtil, defaultPermissions } from "../../helpers
 import { generateID } from "../../handlers/functions";
 import fuse from "fuse.js";
 import { t } from "../../i18n/helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 module.exports = {
   name: "modal",
@@ -52,7 +53,7 @@ module.exports = {
     let embed = new EmbedBuilder()
       .setTitle(t(client, lang, "commands.modal.embeds.base.title"))
       .setDescription(t(client, lang, "commands.modal.embeds.base.description"))
-      .setColor(client.holder.colors.default);
+      .setColor(panelColor(client, interaction.guildId));
 
     let base = new ActionRowBuilder<MessageActionRowComponentBuilder>().setComponents(
       new StringSelectMenuBuilder()
@@ -454,7 +455,7 @@ module.exports = {
               embed
                 .setTitle(t(client, lang, "commands.modal.embeds.base.title"))
                 .setDescription(t(client, lang, "commands.modal.embeds.base.description"))
-                .setColor(client.holder.colors.default);
+                .setColor(panelColor(client, interaction.guildId));
               await i.update({ embeds: [embed], components: [base] });
               break;
             case "NI_modal:base:edit":
@@ -510,7 +511,7 @@ module.exports = {
               embed
                 .setTitle(t(client, lang, "commands.modal.embeds.base.title"))
                 .setDescription(t(client, lang, "commands.modal.embeds.base.description"))
-                .setColor(client.holder.colors.default);
+                .setColor(panelColor(client, interaction.guildId));
               await i.update({ embeds: [embed], components: [base] });
               break;
           }

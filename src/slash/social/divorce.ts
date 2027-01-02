@@ -17,6 +17,7 @@ import {
 } from "../../helpers/marriage";
 import { currencyEmoji, money } from "../../helpers/money";
 import { t } from "../../i18n/helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 module.exports = {
   name: "divorce",
@@ -59,7 +60,7 @@ module.exports = {
     await interaction.editReply({
       embeds: [
         new EmbedBuilder()
-          .setColor(client.holder.colors.default)
+          .setColor(panelColor(client, interaction.guildId))
           .setDescription(`💔 ${lines.join("\n")}`),
       ],
       components: [

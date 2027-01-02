@@ -28,6 +28,7 @@ import {
   writeTempMap,
 } from "../helpers/jtcState";
 import { t } from "../i18n/helpers";
+import { loadPanelColor, panelColor } from "../helpers/panelColor";
 
 module.exports = async (client: Client) => {
   client.on("voiceStateUpdate", async (oldState, newState) => {
@@ -288,10 +289,11 @@ async function sendControlMessage(
   }
 
   try {
+    await loadPanelColor(guild.guild.id);
     await channel.send({
       embeds: [
         new EmbedBuilder()
-          .setColor(client.holder.colors.default)
+          .setColor(panelColor(client, guild.guild.id))
           .setTitle(t(client, lang, "functions.join_to_create.embed.title"))
           .setDescription(t(client, lang, "functions.join_to_create.embed.description")),
       ],

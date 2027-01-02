@@ -1,11 +1,12 @@
 import { SlashCommand } from "../../types/helpers";
-import { Client, CommandInteraction, ContainerBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
+import { Client, CommandInteraction, ContainerBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, resolveColor } from "discord.js";
 import { defaultPermissions, Guild } from "../../helpers";
 import {t} from "../../i18n/helpers";
 import {MessageFlags} from "discord-api-types/v10";
 import os from "os";
 import axios from "axios";
 import * as packageJson from "../../../package.json";
+import { panelColor } from "../../helpers/panelColor";
 
 module.exports = {
     name: "stats",
@@ -84,7 +85,7 @@ module.exports = {
         const cpuLoad = os.loadavg()[0].toFixed(2);
 
         const container = new ContainerBuilder()
-            .setAccentColor(client.holder.colors.default as number)
+            .setAccentColor(resolveColor(panelColor(client, interaction.guildId)))
             .addTextDisplayComponents(
                 (text) => text.setContent(
                     `# 📊 ${t(client, lang, "commands.stats.title")}\n` +

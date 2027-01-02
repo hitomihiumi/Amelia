@@ -18,6 +18,7 @@ model Guild {
   // Settings
   prefix   String @default("a.")
   language String @default("ru")
+  panelColor String? // #rrggbb of the bot's panels; null keeps the default colour
 
   // Join to Create settings
   jtcEnabled     Boolean @default(false)

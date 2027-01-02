@@ -20,6 +20,8 @@ export interface GuildSchema {
   settings: {
     prefix: string;
     language: string;
+    /** `#rrggbb` of the bot's panels, `null` for the default colour. */
+    color: string | null;
   };
   utils: {
     join_to_create: {

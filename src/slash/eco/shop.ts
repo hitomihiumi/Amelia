@@ -13,6 +13,7 @@ import {
 } from "discord.js";
 import { defaultPermissions, Guild, User } from "../../helpers";
 import { t } from "../../i18n/helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -231,7 +232,7 @@ function buildShopView(
 
   // Build embed
   const embed = new EmbedBuilder()
-    .setColor(client.holder.colors.default)
+    .setColor(panelColor(client, guild.id))
     .setTitle(t(client, lang, "commands.shop.embeds.main.title"))
     .setDescription(t(client, lang, "commands.shop.embeds.main.description"));
 

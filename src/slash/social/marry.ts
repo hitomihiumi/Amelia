@@ -17,6 +17,7 @@ import {
 } from "../../helpers/marriage";
 import { currencyEmoji, money } from "../../helpers/money";
 import { t } from "../../i18n/helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 module.exports = {
   name: "marry",
@@ -115,7 +116,9 @@ module.exports = {
     await interaction.editReply({
       content: target.toString(),
       embeds: [
-        new EmbedBuilder().setColor(client.holder.colors.default).setDescription(lines.join("\n")),
+        new EmbedBuilder()
+          .setColor(panelColor(client, interaction.guildId))
+          .setDescription(lines.join("\n")),
       ],
       components: [row],
       allowedMentions: { users: [target.id] },
@@ -128,7 +131,13 @@ module.exports = {
         if (message.components.length === 0) return;
         await interaction.editReply({
           content: "",
-          embeds: [client.holder.embed.info(lang, t(client, lang, "marriage.messages.expired"))],
+          embeds: [
+            client.holder.embed.info(
+              lang,
+              t(client, lang, "marriage.messages.expired"),
+              interaction.guildId,
+            ),
+          ],
           components: [],
         });
       } catch {

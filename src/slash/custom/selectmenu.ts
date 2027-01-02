@@ -25,6 +25,7 @@ import { generateID } from "../../handlers/functions";
 import fuse from "fuse.js";
 import { t } from "../../i18n/helpers";
 import { defaultPermissions } from "../../helpers";
+import { panelColor } from "../../helpers/panelColor";
 
 type ViewType = "main" | "list" | "edit" | "options" | "option_edit" | "emoji";
 
@@ -58,7 +59,14 @@ module.exports = {
     const EMOJIS_PER_PAGE = 25;
 
     const updateMessage = async () => {
-      const embed = buildEmbed(client, lang, _schema, currentView, currentOptionIndex);
+      const embed = buildEmbed(
+        client,
+        interaction.guildId,
+        lang,
+        _schema,
+        currentView,
+        currentOptionIndex,
+      );
       const components = buildComponents(
         client,
         lang,
@@ -452,12 +460,13 @@ async function setSelectMenus(guild: Guild, menus: SelectMenuCustom[]): Promise<
 
 function buildEmbed(
   client: Client,
+  guildId: string | null,
   lang: string,
   schema: SelectMenuCustom,
   view: ViewType,
   optionIndex: number,
 ): EmbedBuilder {
-  const embed = new EmbedBuilder().setColor(client.holder.colors.default);
+  const embed = new EmbedBuilder().setColor(panelColor(client, guildId));
 
   switch (view) {
     case "main":

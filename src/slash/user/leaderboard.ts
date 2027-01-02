@@ -13,6 +13,7 @@ import { defaultPermissions, Guild } from "../../helpers";
 import { t, tObject } from "../../i18n/helpers";
 import { formatTime } from "../../handlers/functions";
 import { leaderboardPage, type LeaderboardEntry, type LeaderboardSort } from "../../helpers/leaderboard";
+import { panelColor } from "../../helpers/panelColor";
 
 type SortBy = LeaderboardSort;
 
@@ -239,7 +240,7 @@ function buildLeaderboardEmbed(
 ): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setTitle(t(client, lang, `commands.leaderboard.embeds.${sortBy}.title`))
-    .setColor(client.holder.colors.default)
+    .setColor(panelColor(client, guild.guild.id))
     .setThumbnail(guild.guild.iconURL())
     .setFooter({
       text: t(

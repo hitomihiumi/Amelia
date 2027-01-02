@@ -40,7 +40,7 @@ module.exports = {
     const fail = (text: string) => finish(client.holder.embed.error(lang, text));
 
     if (Date.now() - interaction.message.createdTimestamp > PROPOSAL_TTL_MS) {
-      return finish(client.holder.embed.info(lang, t(client, lang, "marriage.messages.expired")));
+      return finish(client.holder.embed.info(lang, t(client, lang, "marriage.messages.expired"), interaction.guildId));
     }
 
     if (answer === "decline") {
@@ -48,6 +48,7 @@ module.exports = {
         client.holder.embed.info(
           lang,
           t(client, lang, "marriage.messages.declined", `<@${targetId}>`),
+          interaction.guildId,
         ),
       );
     }
