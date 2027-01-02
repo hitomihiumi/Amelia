@@ -1,5 +1,12 @@
 import { Client, Message, PartialMessage } from "discord.js";
-import { AuditLogger, channelMention, describeUser, diffBlock } from "../../helpers/audit";
+import {
+  AuditLogger,
+  channelMention,
+  contentBlock,
+  dateTime,
+  describeUser,
+  personAuthor,
+} from "../../helpers/audit";
 
 module.exports = async (
   client: Client,
@@ -12,24 +19,31 @@ module.exports = async (
   if (oldMessage.content === newMessage.content) return;
 
   const audit = new AuditLogger(client, newMessage.guild);
-
-  await audit.log("message_edit", {
-    header: await audit.t("audit.events.message_edit"),
-    lines: [
-      { label: await audit.t("audit.fields.author"), value: describeUser(newMessage.author) },
-      { label: await audit.t("audit.fields.channel"), value: channelMention(newMessage.channelId) },
-    ],
-    fields: [
-      {
-        name: await audit.t("audit.fields.changes"),
-        value:
-          oldMessage.content === null
-            ? await audit.t("audit.unavailable")
-            : diffBlock(oldMessage.content, newMessage.content),
-      },
-    ],
-    footer: await audit.t("audit.footer.message", newMessage.id),
+  const filter = {
     sourceChannelId: newMessage.channelId,
     subject: { bot: newMessage.author?.bot ?? false },
+  };
+  if (!(await audit.wants("message_edit", filter))) return;
+
+  const words = await audit.words();
+  const show = (content: string) => (content ? contentBlock(content) : words.t("audit.none"));
+
+  await audit.log("message_edit", {
+    author: personAuthor(newMessage.author),
+    description: words.t("audit.events.message_edit", channelMention(newMessage.channelId)),
+    url: newMessage.url,
+    fields: [
+      words.field("author", describeUser(newMessage.author)),
+      words.field("sent", dateTime(newMessage.createdTimestamp)),
+      words.field("link", `[${words.t("audit.jump")}](${newMessage.url})`),
+      words.field(
+        "before",
+        oldMessage.content === null ? words.t("audit.unavailable") : show(oldMessage.content),
+        false,
+      ),
+      words.field("after", show(newMessage.content), false),
+    ],
+    footer: words.ids({ member: newMessage.author.id, message: newMessage.id }),
+    ...filter,
   });
 };

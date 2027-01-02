@@ -1,5 +1,14 @@
-import { Client, Message, PartialMessage } from "discord.js";
-import { AuditLogger, channelMention, contentBlock, describeUser } from "../../helpers/audit";
+import { Client, Message, MessageType, PartialMessage } from "discord.js";
+import {
+  AuditLogger,
+  channelMention,
+  contentBlock,
+  dateTime,
+  describeUser,
+  fileSize,
+  joinLimited,
+  personAuthor,
+} from "../../helpers/audit";
 
 module.exports = async (client: Client, message: Message | PartialMessage) => {
   if (!message.guild) return;
@@ -9,40 +18,45 @@ module.exports = async (client: Client, message: Message | PartialMessage) => {
   // Deletions the bot performed itself carry their reason (auto moderation, purge).
   const reason = AuditLogger.takeDeletionReason(message.id);
 
-  const lines = [
-    { label: await audit.t("audit.fields.author"), value: describeUser(message.author) },
-    { label: await audit.t("audit.fields.channel"), value: channelMention(message.channelId) },
-  ];
-
-  if (reason) {
-    lines.push({ label: await audit.t("audit.fields.reason"), value: reason });
-  }
-
-  const fields = [
-    {
-      name: await audit.t("audit.fields.message"),
-      // The content is only known when the message was still in the cache.
-      value: message.content ? contentBlock(message.content) : await audit.t("audit.unavailable"),
-    },
-  ];
-
-  const attachments = [...(message.attachments?.values() ?? [])];
-  if (attachments.length > 0) {
-    fields.push({
-      name: await audit.t("audit.fields.attachments"),
-      value: attachments
-        .map((attachment) => `[${attachment.name}](${attachment.url})`)
-        .join("\n")
-        .slice(0, 1024),
-    });
-  }
-
-  await audit.log("message_delete", {
-    header: await audit.t("audit.events.message_delete"),
-    lines,
-    fields,
-    footer: await audit.t("audit.footer.message", message.id),
+  const filter = {
     sourceChannelId: message.channelId,
     subject: { bot: message.author?.bot ?? false },
+  };
+  if (!(await audit.wants("message_delete", filter))) return;
+
+  const words = await audit.words();
+
+  // The content is only known when the message was still in the cache.
+  const content =
+    message.content === null
+      ? words.t("audit.unavailable")
+      : message.content && contentBlock(message.content);
+
+  const repliedTo =
+    message.type === MessageType.Reply && message.reference?.messageId
+      ? `https://discord.com/channels/${message.guild.id}/${message.channelId}/${message.reference.messageId}`
+      : null;
+
+  const attachments = [...(message.attachments?.values() ?? [])].map(
+    (file) => `[${file.name}](${file.url}) · ${fileSize(file.size)}`,
+  );
+  const stickers = [...(message.stickers?.values() ?? [])].map((sticker) => sticker.name);
+
+  await audit.log("message_delete", {
+    author: message.author && personAuthor(message.author),
+    description: words.t("audit.events.message_delete", channelMention(message.channelId)),
+    fields: [
+      words.field("author", message.author && describeUser(message.author)),
+      words.field("sent", dateTime(message.createdTimestamp)),
+      words.field("reply_to", repliedTo && `[${words.t("audit.jump")}](${repliedTo})`),
+      words.field("reason", reason, false),
+      words.field("message", content, false),
+      words.field("attachments", joinLimited(attachments, "\n"), false),
+      words.field("stickers", joinLimited(stickers), false),
+    ],
+    footer: words.ids(
+      message.author ? { member: message.author.id, message: message.id } : { message: message.id },
+    ),
+    ...filter,
   });
 };

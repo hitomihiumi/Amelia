@@ -1,6 +1,6 @@
 import { Client, VoiceState, ChannelType } from "discord.js";
 import { Guild, User } from "../../helpers";
-import { AuditLogger, channelMention } from "../../helpers/audit";
+import { AuditLogger, channelMention, personAuthor } from "../../helpers/audit";
 import { Levels } from "../../types/helpers";
 import { trackQuest } from "../../helpers/quests";
 import { awardLevelRole, getNextLevelXP, userLevelIgnoreCheck } from "../../handlers/functions";
@@ -221,47 +221,38 @@ async function logVoiceChange(client: Client, oldState: VoiceState, newState: Vo
 
   if (oldState.channelId === newState.channelId) return;
 
+  const event = !oldState.channelId
+    ? "voice_join"
+    : !newState.channelId
+      ? "voice_leave"
+      : "voice_move";
+  // A departure happened in the channel that was left; the rest in the one joined.
+  const channel = event === "voice_leave" ? oldState.channel : newState.channel;
+
   const audit = new AuditLogger(client, newState.guild);
-  const subject = { bot: member.user.bot, roleIds: [...member.roles.cache.keys()] };
-  const footer = await audit.t("audit.footer.member", member.id);
-  const mention = `<@${member.id}>`;
+  const filter = {
+    sourceChannelId: event === "voice_leave" ? oldState.channelId : newState.channelId,
+    subject: { bot: member.user.bot, roleIds: [...member.roles.cache.keys()] },
+  };
+  if (!(await audit.wants(event, filter))) return;
 
-  if (!oldState.channelId && newState.channelId) {
-    return await audit.log("voice_join", {
-      header: await audit.t(
-        "audit.events.voice_join",
-        mention,
-        member.user.username,
-        channelMention(newState.channelId),
-      ),
-      footer,
-      sourceChannelId: newState.channelId,
-      subject,
-    });
-  }
+  const words = await audit.words();
 
-  if (oldState.channelId && !newState.channelId) {
-    return await audit.log("voice_leave", {
-      header: await audit.t(
-        "audit.events.voice_leave",
-        mention,
-        member.user.username,
-        channelMention(oldState.channelId),
-      ),
-      footer,
-      sourceChannelId: oldState.channelId,
-      subject,
-    });
-  }
-
-  await audit.log("voice_move", {
-    header: await audit.t("audit.events.voice_move", mention, member.user.username),
-    lines: [
-      { label: await audit.t("audit.fields.from"), value: channelMention(oldState.channelId) },
-      { label: await audit.t("audit.fields.to"), value: channelMention(newState.channelId) },
+  await audit.log(event, {
+    author: personAuthor(member.user),
+    description: words.t(
+      `audit.events.${event}`,
+      `<@${member.id}>`,
+      member.user.username,
+      channelMention(filter.sourceChannelId),
+    ),
+    fields: [
+      event === "voice_move" && words.field("from", channelMention(oldState.channelId)),
+      event === "voice_move" && words.field("to", channelMention(newState.channelId)),
+      words.field("in_channel", channel && String(channel.members.size)),
+      words.field("category", channel?.parent?.name),
     ],
-    footer,
-    sourceChannelId: newState.channelId,
-    subject,
+    footer: words.ids({ member: member.id }),
+    ...filter,
   });
 }

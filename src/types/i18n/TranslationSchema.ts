@@ -2173,6 +2173,29 @@ export interface TranslationSchema {
   };
   // Audit log
   audit: {
+    titles: {
+      member_join: string;
+      member_leave: string;
+      member_roles: string;
+      member_nickname: string;
+      member_ban: string;
+      member_unban: string;
+      member_kick: string;
+      member_timeout: string;
+      message_delete: string;
+      message_edit: string;
+      message_bulk_delete: string;
+      voice_join: string;
+      voice_leave: string;
+      voice_move: string;
+      channel_create: string;
+      channel_delete: string;
+      channel_update: string;
+      role_create: string;
+      role_delete: string;
+      role_update: string;
+      guild_update: string;
+    };
     events: {
       member_join: string;
       member_leave: string;
@@ -2198,25 +2221,73 @@ export interface TranslationSchema {
     };
     fields: {
       registered: string;
+      joined: string;
+      member_count: string;
+      roles: string;
       roles_added: string;
       roles_removed: string;
       changed_by: string;
+      created_by: string;
+      deleted_by: string;
       moderator: string;
       reason: string;
       author: string;
-      channel: string;
+      sent: string;
+      link: string;
+      reply_to: string;
       old_nickname: string;
       new_nickname: string;
       message: string;
-      changes: string;
+      before: string;
+      after: string;
       attachments: string;
+      stickers: string;
       count: string;
+      authors: string;
+      period: string;
       until: string;
       from: string;
       to: string;
-      old_name: string;
-      new_name: string;
+      in_channel: string;
+      name: string;
       type: string;
+      category: string;
+      created: string;
+      topic: string;
+      slowmode: string;
+      nsfw: string;
+      user_limit: string;
+      bitrate: string;
+      color: string;
+      hoisted: string;
+      mentionable: string;
+      permissions: string;
+      permissions_added: string;
+      permissions_removed: string;
+      icon: string;
+      owner: string;
+      verification: string;
+      afk_channel: string;
+      system_channel: string;
+      description: string;
+    };
+    channel_types: {
+      text: string;
+      voice: string;
+      category: string;
+      announcement: string;
+      stage: string;
+      forum: string;
+      media: string;
+      thread: string;
+      other: string;
+    };
+    verification_levels: {
+      level_0: string;
+      level_1: string;
+      level_2: string;
+      level_3: string;
+      level_4: string;
     };
     footer: {
       member: string;
@@ -2227,7 +2298,11 @@ export interface TranslationSchema {
     };
     unavailable: string;
     none: string;
-    unknown_channel: string;
+    yes: string;
+    no: string;
+    jump: string;
+    new_account: string;
+    bot_account: string;
   };
 
   // Moderation system
@@ -3014,6 +3089,19 @@ export interface TranslationSchema {
     view_audit_log: string;
     view_channel: string;
     view_guild_insights: string;
+    manage_guild_expressions: string;
+    create_guild_expressions: string;
+    create_public_threads: string;
+    create_private_threads: string;
+    view_creator_monetization_analytics: string;
+    use_soundboard: string;
+    create_events: string;
+    use_external_sounds: string;
+    send_voice_messages: string;
+    send_polls: string;
+    use_external_apps: string;
+    pin_messages: string;
+    bypass_slowmode: string;
   };
 
   icons: {

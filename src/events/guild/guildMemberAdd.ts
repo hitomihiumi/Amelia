@@ -1,5 +1,5 @@
 import { Client, GuildMember } from "discord.js";
-import { AuditLogger, absoluteDate } from "../../helpers/audit";
+import { AuditLogger, dateTime, isNewAccount, personAuthor } from "../../helpers/audit";
 import { markPresent } from "../../helpers/members";
 
 module.exports = async (client: Client, member: GuildMember) => {
@@ -11,17 +11,25 @@ module.exports = async (client: Client, member: GuildMember) => {
   );
 
   const audit = new AuditLogger(client, member.guild);
+  const filter = { subject: { bot: member.user.bot } };
+  if (!(await audit.wants("member_join", filter))) return;
+
+  const words = await audit.words();
+  const description = [
+    words.t("audit.events.member_join", `<@${member.id}>`, member.user.username),
+    member.user.bot && words.t("audit.bot_account"),
+    isNewAccount(member.user.createdTimestamp) && words.t("audit.new_account"),
+  ];
 
   await audit.log("member_join", {
-    header: await audit.t("audit.events.member_join", `<@${member.id}>`, member.user.username),
-    lines: [
-      {
-        label: await audit.t("audit.fields.registered"),
-        value: absoluteDate(member.user.createdTimestamp),
-      },
+    author: personAuthor(member.user),
+    description: description.filter(Boolean).join("\n"),
+    fields: [
+      words.field("registered", dateTime(member.user.createdTimestamp)),
+      words.field("member_count", String(member.guild.memberCount)),
     ],
     thumbnail: member.user.displayAvatarURL({ size: 256 }),
-    footer: await audit.t("audit.footer.member", member.id),
-    subject: { bot: member.user.bot },
+    footer: words.ids({ member: member.id }),
+    ...filter,
   });
 };
